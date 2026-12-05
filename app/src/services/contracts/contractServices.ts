@@ -21,6 +21,10 @@ export async function deleteContractByIdAsync(
   return response.data;
 }
 
+export async function inviteTenantAsync(ownerId: string, contractId: string) {
+  await api.post(`/owners/${ownerId}/contracts/${contractId}/invite`);
+}
+
 export async function getContractByIdAsync(
   ownerId: string,
   contractId: string,

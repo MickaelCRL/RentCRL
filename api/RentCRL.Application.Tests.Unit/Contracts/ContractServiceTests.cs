@@ -55,10 +55,12 @@ namespace RentCRL.Application.Tests.Unit.Contracts
         [Test, AutoData]
         public async Task CreateContractAsync_ContractNotExist_CreateContract(
             Guid id, Guid ownerId, Guid propertyId, Guid? tenantId, string tenantEmail,
-            decimal deposit, decimal familyAllowanceFundAmount, DateTimeOffset startDate, DateTimeOffset? endDate, string note)
+            decimal deposit, decimal familyAllowanceFundAmount, string note)
         {
             // Arrange
             decimal rent = 1000;
+            var startDate = DateTimeOffset.UtcNow;
+            DateTimeOffset? endDate = startDate.AddYears(1);
             _guidProviderMock
                 .Setup(p => p.NewGuid())
                 .Returns(id);

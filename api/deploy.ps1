@@ -36,6 +36,7 @@ az containerapp update `
     --max-replicas 2 `
     --set-env-vars `
     ASPNETCORE_ENVIRONMENT=Staging `
-    CosmosDB__PrimaryKey=secretref:cosmosdb-primary-key
+    CosmosDB__PrimaryKey=secretref:cosmosdb-primary-key `
+    BrevoSettings__ApiKey=secretref:brevo-api-key
     
 Write-Host "Containerapp update completed."

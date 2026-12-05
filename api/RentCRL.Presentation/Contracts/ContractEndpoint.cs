@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using RentCRL.Application.Contracts;
+using RentCRL.Application.Invitations;
 using RentCRL.Application.Properties;
 using RentCRL.Application.Users;
 using RentCRL.Domain.Contracts;
@@ -17,6 +18,7 @@ namespace RentCRL.Presentation.Contracts
     {
         public const string ContractsRoute = "/owners/{ownerId:guid}/contracts";
         public const string ContractRoute = "/owners/{ownerId:guid}/contracts/{contractId:guid}";
+        public const string ContractInvitationRoute = "/owners/{ownerId:guid}/contracts/{contractId:guid}/invite";
 
         public static void MapContractEndpoint(this IEndpointRouteBuilder app)
         {
@@ -35,6 +37,39 @@ namespace RentCRL.Presentation.Contracts
             app.MapGet(ContractRoute, GetContract)
                .RequireAuthorization()
                .WithName("GetContract");
+
+            app.MapPost(ContractInvitationRoute, InviteTenant)
+               .RequireAuthorization()
+               .WithName("InviteTenant");
+        }
+
+        internal static async Task<IResult> InviteTenant(
+            Guid ownerId,
+            Guid contractId,
+            IOwnerService ownerService,
+            IInvitationService invitationService,
+            ClaimsPrincipal user
+        )
+        {
+            var isOwnerEmailValid = await user.IsOwnerEmailMatchingAsync(ownerId, ownerService);
+            if (!isOwnerEmailValid)
+                return Results.Unauthorized();
+
+            var result = await invitationService.SendTenantInvitationAsync(ownerId, contractId);
+
+            if (result.IsSuccess)
+                return Results.NoContent();
+
+            if (result.Error == ContractErrors.CouldNotFoundContractById)
+                return Results.NotFound();
+
+            if (result.Error == ContractErrors.ContractDoesNotBelongToOwner)
+                return Results.Forbid();
+
+            if (result.Error == ContractErrors.TenantAlreadyAssigned)
+                return Results.Conflict();
+
+            return Results.Problem(statusCode: StatusCodes.Status500InternalServerError);
         }
 
         internal static async Task<IResult> GetContract(

@@ -47,6 +47,24 @@ namespace RentCRL.Tests.Utils
             return this;
         }
 
+        public ContractBuilder WithPropertyId(Guid propertyId)
+        {
+            _propertyId = propertyId;
+            return this;
+        }
+
+        public ContractBuilder WithTenantId(Guid? tenantId)
+        {
+            _tenantId = tenantId;
+            return this;
+        }
+
+        public ContractBuilder WithTenantEmail(string tenantEmail)
+        {
+            _tenantEmail = tenantEmail;
+            return this;
+        }
+
         public Contract Create()
         {
             return new Contract(
