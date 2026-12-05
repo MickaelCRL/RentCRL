@@ -1,14 +1,13 @@
-import { Box, Typography, Paper } from "@mui/material";
-import Header from "../components/Header";
-import DashboardLayout from "../components/dashboard/DashboardLayout";
-import AddPropertyButton from "../components/properties/AddPropertyButton";
-import BreadcrumbsNav from "../components/ui/Breadcrumbs";
-import { useUserContext } from "../contexts/UserContext";
-import BreadcrumbItem from "../model/BreadcrumbItem";
-import useProperties from "../services/properties/useProperties";
-import SpinnerLoading from "../components/ui/SpinnerLoading";
-import Error from "../components/ui/Error";
+import AddIcon from "@mui/icons-material/Add";
+import HomeWorkOutlinedIcon from "@mui/icons-material/HomeWorkOutlined";
+import { Button } from "@mui/material";
+import { Link } from "react-router-dom";
 import PropertiesTable from "../components/properties/PropertiesTable";
+import EmptyState from "../components/ui/EmptyState";
+import ErrorState from "../components/ui/ErrorState";
+import PageHeader from "../components/ui/PageHeader";
+import { useUserContext } from "../contexts/UserContext";
+import useProperties from "../services/properties/useProperties";
 
 function Properties() {
   const { userContext } = useUserContext();
@@ -16,59 +15,48 @@ function Properties() {
     userContext?.id,
   );
 
-  const breadcrumbs: BreadcrumbItem[] = [
-    { label: "Tableau de bord" },
-    { label: "Mes propriétés" },
-  ];
+  const addButton = (
+    <Button
+      variant="contained"
+      startIcon={<AddIcon />}
+      component={Link}
+      to="/properties/new"
+    >
+      Ajouter un bien
+    </Button>
+  );
+
+  const renderContent = () => {
+    if (isError) return <ErrorState onRetry={() => mutate()} />;
+
+    if (!isLoading && (!properties || properties.length === 0)) {
+      return (
+        <EmptyState
+          icon={<HomeWorkOutlinedIcon />}
+          title="Aucun bien pour le moment"
+          description="Ajoutez votre premier logement pour pouvoir ensuite créer un bail et inviter votre locataire."
+          action={addButton}
+        />
+      );
+    }
+
+    return (
+      <PropertiesTable
+        properties={properties ?? []}
+        isLoading={isLoading}
+        onMutate={() => mutate()}
+      />
+    );
+  };
 
   return (
     <>
-      <Header />
-      <DashboardLayout>
-        <Box>
-          <BreadcrumbsNav breadcrumbs={breadcrumbs} />
-        </Box>
-        <Box
-          sx={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            mb: 3,
-            mt: 2,
-          }}
-        >
-          <Typography variant="h5">Mes propriétés</Typography>
-          <AddPropertyButton />
-        </Box>
-
-        <Box mt={4}>
-          {isLoading ? (
-            <SpinnerLoading />
-          ) : isError ? (
-            <Error />
-          ) : !properties || properties.length === 0 ? (
-            <Paper
-              sx={{
-                p: 6,
-                textAlign: "center",
-                borderRadius: 2,
-                backgroundColor: "#fafafa",
-                border: "1px dashed #ccc",
-              }}
-            >
-              <Typography variant="h6" color="text.secondary" gutterBottom>
-                Aucune propriété
-              </Typography>
-              <Typography variant="body2" color="text.secondary">
-                Vous n'avez pas encore ajouté de bien immobilier. Cliquez sur
-                "Ajouter une propriété" pour commencer.
-              </Typography>
-            </Paper>
-          ) : (
-            <PropertiesTable properties={properties} onMutate={mutate} />
-          )}
-        </Box>
-      </DashboardLayout>
+      <PageHeader
+        title="Biens"
+        description="Les logements que vous mettez en location."
+        actions={properties && properties.length > 0 ? addButton : undefined}
+      />
+      {renderContent()}
     </>
   );
 }

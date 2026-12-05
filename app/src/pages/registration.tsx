@@ -1,42 +1,35 @@
 import { useEffect, useState } from "react";
 import { useAuth0 } from "@auth0/auth0-react";
 import { useNavigate } from "react-router-dom";
-import {
-  Container,
-  Button,
-  Typography,
-  Box,
-  TextField,
-  CircularProgress,
-  Card,
-  CardContent,
-} from "@mui/material";
-import Header from "../components/Header";
+import { Box, Button, CircularProgress, TextField } from "@mui/material";
+import AuthLayout from "../components/layout/AuthLayout";
+import { FormRow, FormSection } from "../components/ui/FormCard";
+import { useNotification } from "../contexts/NotificationContext";
+import { useUserContext } from "../contexts/UserContext";
+import Address from "../model/Address";
 import Owner from "../model/Owner";
 import Regexes from "../model/Regexes";
-import { useUserContext } from "../contexts/UserContext";
 import { createOwnerAsync } from "../services/users/ownerServices";
 
 const Registration = () => {
   const { user, isAuthenticated } = useAuth0();
-  const [loading, setLoading] = useState(false);
+  const { userContext, setUserContext, isUserContextLoading } =
+    useUserContext();
+  const { notify } = useNotification();
+  const navigate = useNavigate();
 
   const [firstName, setFirstName] = useState(user?.given_name || "");
   const [lastName, setLastName] = useState(user?.family_name || "");
   const [phoneNumber, setPhoneNumber] = useState("");
   const [phoneNumberError, setPhoneNumberError] = useState("");
-
-  const [address, setAddress] = useState({
+  const [address, setAddress] = useState<Address>({
     line1: "",
     line2: "",
     postalCode: "",
     city: "",
     country: "France",
   });
-
-  const { userContext, setUserContext, isUserContextLoading } =
-    useUserContext();
-  const navigate = useNavigate();
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
     if (isUserContextLoading) return;
@@ -51,28 +44,26 @@ const Registration = () => {
   }, [isAuthenticated, isUserContextLoading, navigate, userContext]);
 
   useEffect(() => {
-    if (user) {
-      if (user.given_name && !firstName) setFirstName(user.given_name);
-      if (user.family_name && !lastName) setLastName(user.family_name);
-    }
+    if (user?.given_name && !firstName) setFirstName(user.given_name);
+    if (user?.family_name && !lastName) setLastName(user.family_name);
   }, [user]);
 
   const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value;
     setPhoneNumber(value);
-    if (!value.match(Regexes.phoneNumber)) {
-      setPhoneNumberError("Numéro de téléphone invalide");
-    } else {
-      setPhoneNumberError("");
-    }
+    setPhoneNumberError(
+      value.match(Regexes.phoneNumber) ? "" : "Numéro de téléphone invalide",
+    );
   };
 
   const handleAddressChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
-    setAddress((prev) => ({ ...prev, [name]: value }));
+    setAddress((previous) => ({ ...previous, [name]: value }));
   };
 
-  const handleSubmit = async () => {
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+
     const owner: Owner = {
       auth0Id: user?.sub,
       lastName: lastName.trim(),
@@ -80,25 +71,18 @@ const Registration = () => {
       email: user?.email,
       phoneNumber,
       entityType: "Owner",
-      address: {
-        line1: address.line1,
-        line2: address.line2,
-        postalCode: address.postalCode,
-        city: address.city,
-        country: address.country,
-      },
+      address,
     };
 
-    setLoading(true);
-
+    setIsSubmitting(true);
     try {
       const response = await createOwnerAsync(owner);
       setUserContext(response);
       navigate("/dashboard");
-    } catch (error) {
-      console.error("Error creating profile :", error);
+    } catch {
+      notify("Votre profil n'a pas pu être créé. Réessayez.", "error");
     } finally {
-      setLoading(false);
+      setIsSubmitting(false);
     }
   };
 
@@ -107,151 +91,104 @@ const Registration = () => {
     lastName.trim() !== "" &&
     phoneNumber !== "" &&
     phoneNumberError === "" &&
-    address.line1.trim() !== "" &&
-    address.postalCode.trim() !== "" &&
-    address.city.trim() !== "" &&
-    address.country.trim() !== "";
+    !!address.line1?.trim() &&
+    !!address.postalCode?.trim() &&
+    !!address.city?.trim() &&
+    !!address.country?.trim();
+
+  if (!user) return null;
 
   return (
-    <>
-      <Header />
-      {user && (
-        <Container maxWidth="sm" sx={{ mt: 5, mb: 5 }}>
-          <Card sx={{ p: 3, boxShadow: 3, marginTop: 10 }}>
-            <CardContent>
-              <Typography
-                variant="h5"
-                align="center"
-                gutterBottom
-                marginBottom={3}
-              >
-                Complétez votre profil
-              </Typography>
+    <AuthLayout
+      title="Complétez votre profil"
+      subtitle="Ces informations figureront sur les quittances de vos locataires."
+      maxWidth={640}
+    >
+      <Box
+        component="form"
+        onSubmit={handleSubmit}
+        sx={{ display: "flex", flexDirection: "column", gap: 3 }}
+      >
+        <FormSection title="Informations personnelles">
+          <FormRow>
+            <TextField
+              label="Prénom"
+              value={firstName}
+              onChange={(e) => setFirstName(e.target.value)}
+              required
+            />
+            <TextField
+              label="Nom"
+              value={lastName}
+              onChange={(e) => setLastName(e.target.value)}
+              required
+            />
+          </FormRow>
+          <TextField label="Adresse mail" value={user.email || ""} disabled />
+          <TextField
+            label="Téléphone"
+            value={phoneNumber}
+            onChange={handlePhoneChange}
+            error={!!phoneNumberError}
+            helperText={phoneNumberError || "Format : +33612345678"}
+            required
+          />
+        </FormSection>
 
-              <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                <Typography
-                  variant="subtitle1"
-                  color="text.secondary"
-                  sx={{ mt: 1 }}
-                >
-                  Informations personnelles
-                </Typography>
+        <FormSection title="Adresse légale">
+          <TextField
+            label="Adresse"
+            name="line1"
+            value={address.line1}
+            onChange={handleAddressChange}
+            required
+          />
+          <TextField
+            label="Complément d'adresse"
+            name="line2"
+            value={address.line2}
+            onChange={handleAddressChange}
+          />
+          <FormRow>
+            <TextField
+              label="Code postal"
+              name="postalCode"
+              value={address.postalCode}
+              onChange={handleAddressChange}
+              required
+            />
+            <TextField
+              label="Ville"
+              name="city"
+              value={address.city}
+              onChange={handleAddressChange}
+              required
+            />
+          </FormRow>
+          <TextField
+            label="Pays"
+            name="country"
+            value={address.country}
+            onChange={handleAddressChange}
+            required
+          />
+        </FormSection>
 
-                <TextField
-                  fullWidth
-                  variant="outlined"
-                  label="Nom"
-                  name="lastName"
-                  value={lastName}
-                  onChange={(e) => setLastName(e.target.value)}
-                  required
-                />
-                <TextField
-                  fullWidth
-                  variant="outlined"
-                  label="Prénom"
-                  name="firstName"
-                  value={firstName}
-                  onChange={(e) => setFirstName(e.target.value)}
-                  required
-                />
-                <TextField
-                  fullWidth
-                  variant="outlined"
-                  label="Adresse mail"
-                  name="email"
-                  value={user.email || ""}
-                  disabled
-                  required
-                />
-                <TextField
-                  fullWidth
-                  variant="outlined"
-                  label="Téléphone"
-                  name="phone"
-                  value={phoneNumber}
-                  onChange={handlePhoneChange}
-                  required
-                  error={!!phoneNumberError}
-                  helperText={phoneNumberError}
-                />
-
-                <Typography
-                  variant="subtitle1"
-                  color="text.secondary"
-                  sx={{ mt: 2 }}
-                >
-                  Adresse légale (figurera sur les quittances)
-                </Typography>
-
-                <TextField
-                  fullWidth
-                  variant="outlined"
-                  label="Adresse"
-                  name="line1"
-                  value={address.line1}
-                  onChange={handleAddressChange}
-                  required
-                />
-                <TextField
-                  fullWidth
-                  variant="outlined"
-                  label="Complément d'adresse"
-                  name="line2"
-                  value={address.line2}
-                  onChange={handleAddressChange}
-                />
-                <Box sx={{ display: "flex", gap: 2 }}>
-                  <TextField
-                    sx={{ flex: 1 }}
-                    variant="outlined"
-                    label="Code postal"
-                    name="postalCode"
-                    value={address.postalCode}
-                    onChange={handleAddressChange}
-                    required
-                  />
-                  <TextField
-                    sx={{ flex: 2 }}
-                    variant="outlined"
-                    label="Ville"
-                    name="city"
-                    value={address.city}
-                    onChange={handleAddressChange}
-                    required
-                  />
-                </Box>
-                <TextField
-                  fullWidth
-                  variant="outlined"
-                  label="Pays"
-                  name="country"
-                  value={address.country}
-                  onChange={handleAddressChange}
-                  required
-                />
-              </Box>
-
-              <Box sx={{ display: "flex", justifyContent: "center", mt: 4 }}>
-                <Button
-                  variant="contained"
-                  color="primary"
-                  size="large"
-                  onClick={handleSubmit}
-                  disabled={loading || !isFormValid}
-                >
-                  {loading ? (
-                    <CircularProgress size={24} color="inherit" />
-                  ) : (
-                    "Terminer"
-                  )}
-                </Button>
-              </Box>
-            </CardContent>
-          </Card>
-        </Container>
-      )}
-    </>
+        <Button
+          type="submit"
+          variant="contained"
+          size="large"
+          disabled={isSubmitting || !isFormValid}
+          fullWidth
+        >
+          {isSubmitting ? (
+            <CircularProgress size={22} color="inherit" />
+          ) : (
+            "Terminer l'inscription"
+          )}
+        </Button>
+      </Box>
+    </AuthLayout>
   );
 };
 

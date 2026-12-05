@@ -1,79 +1,63 @@
-import {
-  TableContainer,
-  Paper,
-  Table,
-  TableHead,
-  TableRow,
-  TableCell,
-  TableBody,
-  Chip,
-  Typography,
-} from "@mui/material";
 import Property from "../../model/Property";
+import DataTable, { DataTableColumn } from "../ui/DataTable";
+import StatusChip from "../ui/StatusChip";
 import PropertyActions from "./PropertyActions";
 
 interface PropertiesTableProps {
   properties: Property[];
+  isLoading?: boolean;
   onMutate: () => void;
 }
 
+const columns: DataTableColumn<Property>[] = [
+  {
+    id: "name",
+    header: "Nom du bien",
+    isPrimary: true,
+    render: (property) => property.name || "—",
+  },
+  {
+    id: "location",
+    header: "Emplacement",
+    render: (property) =>
+      property.address?.city
+        ? `${property.address.city} (${property.address.postalCode})`
+        : "—",
+  },
+  {
+    id: "surface",
+    header: "Surface",
+    align: "right",
+    width: 120,
+    render: (property) => (property.surface ? `${property.surface} m²` : "—"),
+  },
+  {
+    id: "status",
+    header: "Statut",
+    width: 140,
+    render: (property) =>
+      property.status === "Loué" ? (
+        <StatusChip label="Loué" tone="success" />
+      ) : (
+        <StatusChip label={property.status || "Vacant"} />
+      ),
+  },
+];
+
 export default function PropertiesTable({
   properties,
+  isLoading,
   onMutate,
 }: PropertiesTableProps) {
-  if (!properties || properties.length === 0) return null;
-
   return (
-    <TableContainer component={Paper} sx={{ borderRadius: 2, boxShadow: 1 }}>
-      <Table sx={{ minWidth: 650 }}>
-        <TableHead sx={{ backgroundColor: "#f5f5f5" }}>
-          <TableRow>
-            <TableCell sx={{ fontWeight: "bold" }}>Nom du bien</TableCell>
-            <TableCell sx={{ fontWeight: "bold" }}>Emplacement</TableCell>
-            <TableCell sx={{ fontWeight: "bold" }}>Surface</TableCell>
-            <TableCell sx={{ fontWeight: "bold" }}>Statut</TableCell>
-            <TableCell align="right" sx={{ fontWeight: "bold" }}>
-              Actions
-            </TableCell>
-          </TableRow>
-        </TableHead>
-        <TableBody>
-          {properties.map((property, idx) => (
-            <TableRow
-              key={property.id || idx}
-              sx={{ "&:hover": { backgroundColor: "#fafafa" } }}
-            >
-              <TableCell>
-                <Typography variant="subtitle2">
-                  {property.name || "-"}
-                </Typography>
-              </TableCell>
-              <TableCell>
-                {property.address?.city || "-"}{" "}
-                {property.address?.postalCode
-                  ? `(${property.address.postalCode})`
-                  : ""}
-              </TableCell>
-              <TableCell>
-                {property.surface ? `${property.surface} m²` : "-"}
-              </TableCell>
-              <TableCell>
-                <Chip
-                  label={property.status || "Vacant"}
-                  color={property.status === "Loué" ? "success" : "default"}
-                  size="small"
-                />
-              </TableCell>
-              <TableCell align="right">
-                <PropertyActions
-                  propertyId={property.id!}
-                  onDeleted={onMutate}
-                />
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </TableContainer>
+    <DataTable
+      columns={columns}
+      rows={properties}
+      getRowId={(property) => property.id!}
+      isLoading={isLoading}
+      renderActions={(property) => (
+        <PropertyActions property={property} onDeleted={onMutate} />
+      )}
+    />
   );
 }

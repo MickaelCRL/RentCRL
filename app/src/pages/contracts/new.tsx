@@ -1,39 +1,62 @@
-import { Box, CircularProgress, Typography } from "@mui/material";
-import Header from "../../components/Header";
+import AddIcon from "@mui/icons-material/Add";
+import HomeWorkOutlinedIcon from "@mui/icons-material/HomeWorkOutlined";
+import { Button, Skeleton } from "@mui/material";
+import { Link } from "react-router-dom";
 import NewContractForm from "../../components/contracts/NewContractForm";
-import DashboardLayout from "../../components/dashboard/DashboardLayout";
-import BreadcrumbsNav from "../../components/ui/Breadcrumbs";
-import BreadcrumbItem from "../../model/BreadcrumbItem";
-import useProperties from "../../services/properties/useProperties";
+import EmptyState from "../../components/ui/EmptyState";
+import PageHeader from "../../components/ui/PageHeader";
 import { useUserContext } from "../../contexts/UserContext";
+import useProperties from "../../services/properties/useProperties";
+import { layout } from "../../theme";
 
 function NewContractPage() {
   const { userContext } = useUserContext();
   const { properties, isLoading } = useProperties(userContext?.id);
 
-  const breadcrumbs: BreadcrumbItem[] = [
-    { label: "Tableau de bord" },
-    { label: "Mes contrats", href: "/contracts" },
-    { label: "Créer un contrat" },
-  ];
+  const renderContent = () => {
+    if (isLoading) {
+      return (
+        <Skeleton
+          variant="rounded"
+          height={480}
+          sx={{ maxWidth: layout.formMaxWidth }}
+        />
+      );
+    }
+
+    if (!properties || properties.length === 0) {
+      return (
+        <EmptyState
+          icon={<HomeWorkOutlinedIcon />}
+          title="Ajoutez d'abord un bien"
+          description="Un bail est toujours rattaché à l'un de vos logements."
+          action={
+            <Button
+              variant="contained"
+              startIcon={<AddIcon />}
+              component={Link}
+              to="/properties/new"
+            >
+              Ajouter un bien
+            </Button>
+          }
+        />
+      );
+    }
+
+    return <NewContractForm properties={properties} />;
+  };
 
   return (
     <>
-      <Header />
-      <DashboardLayout>
-        <Box>
-          <BreadcrumbsNav breadcrumbs={breadcrumbs} />
-        </Box>
-        {isLoading ? (
-          <CircularProgress sx={{ display: "block", mx: "auto", mt: 4 }} />
-        ) : (properties?.length ?? 0) === 0 ? (
-          <Typography variant="body1" textAlign="center" mt={4}>
-            Vous devez d'abord ajouter une propriété avant de créer un contrat.
-          </Typography>
-        ) : (
-          <NewContractForm properties={properties || []} />
-        )}
-      </DashboardLayout>
+      <PageHeader
+        title="Créer un bail"
+        breadcrumbs={[
+          { label: "Baux", href: "/contracts" },
+          { label: "Créer un bail" },
+        ]}
+      />
+      {renderContent()}
     </>
   );
 }

@@ -1,46 +1,47 @@
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
-import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import { Box, IconButton, Tooltip } from "@mui/material";
-import { deletePropertyByIdAsync } from "../../services/properties/propertyServices";
 import { useState } from "react";
-import { DeleteConfirmationDialog } from "../ui/DeleteConfirmationDialog";
+import { Link } from "react-router-dom";
+import { useNotification } from "../../contexts/NotificationContext";
 import { useUserContext } from "../../contexts/UserContext";
-import { useNavigate } from "react-router";
+import Property from "../../model/Property";
+import { deletePropertyByIdAsync } from "../../services/properties/propertyServices";
+import ConfirmDialog from "../ui/ConfirmDialog";
 
 interface PropertyActionsProps {
-  propertyId: string;
+  property: Property;
   onDeleted: () => void;
 }
 
 export default function PropertyActions({
-  propertyId,
+  property,
   onDeleted,
 }: PropertyActionsProps) {
-  const [openDialog, setOpenDialog] = useState(false);
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
   const { userContext } = useUserContext();
-  const navigate = useNavigate();
+  const { notify } = useNotification();
 
   const handleDelete = async () => {
-    const ownerId = userContext?.id || "";
-    await deletePropertyByIdAsync(ownerId, propertyId);
-    onDeleted();
+    if (!userContext?.id || !property.id) return;
+
+    try {
+      await deletePropertyByIdAsync(userContext.id, property.id);
+      notify("Bien supprimé.");
+      onDeleted();
+    } catch {
+      notify("Le bien n'a pas pu être supprimé.", "error");
+    }
   };
 
   return (
     <Box sx={{ display: "flex", justifyContent: "flex-end", gap: 0.5 }}>
-      <Tooltip title="Détails">
-        <IconButton
-          size="small"
-          onClick={() => navigate(`/properties/${propertyId}`)}
-        >
-          <InfoOutlinedIcon fontSize="small" />
-        </IconButton>
-      </Tooltip>
       <Tooltip title="Modifier">
         <IconButton
           size="small"
-          onClick={() => navigate(`/properties/${propertyId}/edit`)}
+          component={Link}
+          to={`/properties/${property.id}/edit`}
+          aria-label="Modifier"
         >
           <EditOutlinedIcon fontSize="small" />
         </IconButton>
@@ -48,16 +49,25 @@ export default function PropertyActions({
       <Tooltip title="Supprimer">
         <IconButton
           size="small"
-          onClick={() => setOpenDialog(true)}
-          color="error"
+          onClick={() => setIsDialogOpen(true)}
+          aria-label="Supprimer"
         >
           <DeleteOutlineIcon fontSize="small" />
         </IconButton>
       </Tooltip>
 
-      <DeleteConfirmationDialog
-        open={openDialog}
-        onClose={() => setOpenDialog(false)}
+      <ConfirmDialog
+        open={isDialogOpen}
+        title="Supprimer ce bien ?"
+        message={
+          <>
+            <strong>{property.name}</strong> sera définitivement supprimé. Cette
+            action est irréversible.
+          </>
+        }
+        confirmLabel="Supprimer"
+        isDestructive
+        onClose={() => setIsDialogOpen(false)}
         onConfirm={handleDelete}
       />
     </Box>

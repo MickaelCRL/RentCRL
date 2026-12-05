@@ -47,7 +47,7 @@ export const UserProvider = ({ children }: UserProviderProps) => {
           if (dbUser) {
             setUserContext(dbUser);
           }
-        } catch (error) {
+        } catch {
           console.error("New tenant or owner detected");
         } finally {
           setIsUserContextLoading(false);
