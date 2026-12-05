@@ -1,3 +1,3 @@
-declare var globalConfig: {
+declare const globalConfig: {
   apiBaseUrl: string;
 };

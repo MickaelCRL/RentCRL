@@ -1,26 +1,46 @@
-import { Box } from "@mui/material";
-import DashboardLayout from "../../components/dashboard/DashboardLayout";
-import Header from "../../components/Header";
-import NewPropertyForm from "../../components/properties/NewPropertyForm";
-import BreadcrumbsNav from "../../components/ui/Breadcrumbs";
-import BreadcrumbItem from "../../model/BreadcrumbItem";
+import { useNavigate } from "react-router-dom";
+import { useSWRConfig } from "swr";
+import PropertyForm from "../../components/properties/PropertyForm";
+import PageHeader from "../../components/ui/PageHeader";
+import { useNotification } from "../../contexts/NotificationContext";
+import { useUserContext } from "../../contexts/UserContext";
+import Property from "../../model/Property";
+import { createPropertyAsync } from "../../services/properties/propertyServices";
 
 function NewPropertyPage() {
-  const breadcrumbs: BreadcrumbItem[] = [
-    { label: "Tableau de bord" },
-    { label: "Mes propriétés", href: "/properties" },
-    { label: "Ajouter une propriété" },
-  ];
+  const { userContext } = useUserContext();
+  const { notify } = useNotification();
+  const { mutate } = useSWRConfig();
+  const navigate = useNavigate();
+
+  const handleSubmit = async (property: Property) => {
+    const ownerId = userContext?.id;
+    if (!ownerId) return;
+
+    try {
+      await createPropertyAsync(ownerId, property);
+      await mutate(["properties", ownerId]);
+      notify("Bien ajouté.");
+      navigate("/properties");
+    } catch {
+      notify("Le bien n'a pas pu être ajouté.", "error");
+    }
+  };
 
   return (
     <>
-      <Header />
-      <DashboardLayout>
-        <Box>
-          <BreadcrumbsNav breadcrumbs={breadcrumbs} />
-        </Box>
-        <NewPropertyForm />
-      </DashboardLayout>
+      <PageHeader
+        title="Ajouter un bien"
+        breadcrumbs={[
+          { label: "Biens", href: "/properties" },
+          { label: "Ajouter un bien" },
+        ]}
+      />
+      <PropertyForm
+        submitLabel="Ajouter le bien"
+        onSubmit={handleSubmit}
+        onCancel={() => navigate("/properties")}
+      />
     </>
   );
 }
