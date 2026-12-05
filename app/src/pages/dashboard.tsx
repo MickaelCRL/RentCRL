@@ -4,14 +4,11 @@ import { useUserContext } from "../contexts/UserContext";
 
 function Dashboard() {
   const { userContext } = useUserContext();
-  return (
-    <>
-      {userContext?.entityType === "Owner" ? (
-        <OwnerDashboard />
-      ) : userContext?.entityType === "Tenant" ? (
-        <TenantDashboard />
-      ) : null}
-    </>
+
+  return userContext?.entityType === "Owner" ? (
+    <OwnerDashboard />
+  ) : (
+    <TenantDashboard />
   );
 }
 

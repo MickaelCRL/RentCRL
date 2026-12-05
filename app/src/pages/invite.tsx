@@ -6,17 +6,16 @@ import {
   Box,
   Button,
   CircularProgress,
-  Container,
-  Divider,
-  Paper,
   TextField,
   Typography,
 } from "@mui/material";
 import { AxiosError } from "axios";
-import Header from "../components/Header";
+import AuthLayout from "../components/layout/AuthLayout";
+import { FormRow, FormSection } from "../components/ui/FormCard";
 import SpinnerLoading from "../components/ui/SpinnerLoading";
 import { useUserContext } from "../contexts/UserContext";
 import Regexes from "../model/Regexes";
+import { formatCurrency, formatDate } from "../utils/format";
 import useInvitation from "../services/invitations/useInvitation";
 import { acceptInvitationAsync } from "../services/invitations/invitationServices";
 import {
@@ -29,11 +28,6 @@ const conflictMessages: Record<string, string> = {
   EmailAlreadyUsedByOwner:
     "Cette adresse email est déjà utilisée par un compte propriétaire. Demandez à votre propriétaire de vous inviter avec une autre adresse.",
 };
-
-const currencyFormatter = new Intl.NumberFormat("fr-FR", {
-  style: "currency",
-  currency: "EUR",
-});
 
 function InvitePage() {
   const [searchParams] = useSearchParams();
@@ -213,76 +207,73 @@ function InvitePage() {
 
     return (
       <>
-        <Box sx={{ mb: 3 }}>
-          <Typography variant="body1">
-            <strong>
-              {invitation.ownerFirstName} {invitation.ownerLastName}
-            </strong>{" "}
-            vous invite à rejoindre le bail du logement{" "}
-            <strong>{invitation.propertyName}</strong>.
-          </Typography>
-          <Box sx={{ display: "flex", gap: 4, mt: 2 }}>
-            <Box>
-              <Typography variant="caption" color="text.secondary">
-                Loyer
-              </Typography>
-              <Typography variant="subtitle1">
-                {currencyFormatter.format(invitation.rent)}
-              </Typography>
-            </Box>
-            <Box>
-              <Typography variant="caption" color="text.secondary">
-                Début du bail
-              </Typography>
-              <Typography variant="subtitle1">
-                {new Date(invitation.startDate).toLocaleDateString("fr-FR")}
-              </Typography>
-            </Box>
+        <Typography variant="body1" sx={{ mb: 2 }}>
+          <strong>
+            {invitation.ownerFirstName} {invitation.ownerLastName}
+          </strong>{" "}
+          vous invite à rejoindre le bail du logement{" "}
+          <strong>{invitation.propertyName}</strong>.
+        </Typography>
+        <Box
+          sx={{
+            display: "grid",
+            gridTemplateColumns: "repeat(2, 1fr)",
+            gap: 2,
+            p: 2,
+            mb: 3,
+            borderRadius: 1,
+            bgcolor: "background.default",
+            border: 1,
+            borderColor: "divider",
+          }}
+        >
+          <Box>
+            <Typography variant="caption" color="text.secondary">
+              Loyer mensuel
+            </Typography>
+            <Typography variant="subtitle1">
+              {formatCurrency(invitation.rent)}
+            </Typography>
+          </Box>
+          <Box>
+            <Typography variant="caption" color="text.secondary">
+              Début du bail
+            </Typography>
+            <Typography variant="subtitle1">
+              {formatDate(invitation.startDate)}
+            </Typography>
           </Box>
         </Box>
 
         {invitation.requiresProfile && (
-          <>
-            <Divider sx={{ mb: 3 }} />
-            <Typography
-              variant="subtitle1"
-              color="text.secondary"
-              sx={{ mb: 2 }}
-            >
-              Complétez votre profil
-            </Typography>
-            <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-              <TextField
-                label="Nom"
-                value={lastName}
-                onChange={(e) => setLastName(e.target.value)}
-                required
-                fullWidth
-              />
+          <FormSection
+            title="Complétez votre profil"
+            description="Ces informations seront visibles par votre propriétaire."
+          >
+            <FormRow>
               <TextField
                 label="Prénom"
                 value={firstName}
                 onChange={(e) => setFirstName(e.target.value)}
                 required
-                fullWidth
               />
               <TextField
-                label="Adresse mail"
-                value={user?.email || ""}
-                disabled
-                fullWidth
-              />
-              <TextField
-                label="Téléphone"
-                value={phoneNumber}
-                onChange={handlePhoneChange}
-                error={!!phoneNumberError}
-                helperText={phoneNumberError}
+                label="Nom"
+                value={lastName}
+                onChange={(e) => setLastName(e.target.value)}
                 required
-                fullWidth
               />
-            </Box>
-          </>
+            </FormRow>
+            <TextField label="Adresse mail" value={user?.email || ""} disabled />
+            <TextField
+              label="Téléphone"
+              value={phoneNumber}
+              onChange={handlePhoneChange}
+              error={!!phoneNumberError}
+              helperText={phoneNumberError || "Format : +33612345678"}
+              required
+            />
+          </FormSection>
         )}
 
         {submitError && (
@@ -302,7 +293,7 @@ function InvitePage() {
           sx={{ mt: 3 }}
         >
           {isSubmitting ? (
-            <CircularProgress size={24} color="inherit" />
+            <CircularProgress size={22} color="inherit" />
           ) : (
             "Accepter l'invitation"
           )}
@@ -314,17 +305,9 @@ function InvitePage() {
   if (isAuth0Loading) return <SpinnerLoading />;
 
   return (
-    <>
-      <Header />
-      <Container maxWidth="sm" sx={{ mt: 15, mb: 5 }}>
-        <Paper elevation={3} sx={{ p: 4, borderRadius: 3 }}>
-          <Typography variant="h5" gutterBottom>
-            Invitation à rejoindre RentCRL
-          </Typography>
-          {renderContent()}
-        </Paper>
-      </Container>
-    </>
+    <AuthLayout title="Invitation à rejoindre RentCRL">
+      {renderContent()}
+    </AuthLayout>
   );
 }
 

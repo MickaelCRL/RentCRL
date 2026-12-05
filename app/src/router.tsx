@@ -1,6 +1,7 @@
 import { createBrowserRouter } from "react-router";
 import App from "./App";
 import Layout from "./components/Layout";
+import RequireRole from "./components/layout/RequireRole";
 import Registration from "./pages/registration";
 import Properties from "./pages/properties";
 import NewPropertyPage from "./pages/properties/new";
@@ -29,33 +30,37 @@ const router = createBrowserRouter([
     element: <InvitePage />,
   },
   {
-    path: "/",
+    // Authenticated pages: Layout checks the session/profile and mounts the AppShell once
     element: <Layout />,
     children: [
       {
         path: "/dashboard",
         element: <Dashboard />,
       },
-
       {
-        path: "/properties",
-        element: <Properties />,
-      },
-      {
-        path: "/properties/new",
-        element: <NewPropertyPage />,
-      },
-      {
-        path: "/properties/:id/edit",
-        element: <EditPropertyPage />,
-      },
-      {
-        path: "/contracts",
-        element: <Contracts />,
-      },
-      {
-        path: "/contracts/new",
-        element: <NewContractPage />,
+        element: <RequireRole role="Owner" />,
+        children: [
+          {
+            path: "/properties",
+            element: <Properties />,
+          },
+          {
+            path: "/properties/new",
+            element: <NewPropertyPage />,
+          },
+          {
+            path: "/properties/:id/edit",
+            element: <EditPropertyPage />,
+          },
+          {
+            path: "/contracts",
+            element: <Contracts />,
+          },
+          {
+            path: "/contracts/new",
+            element: <NewContractPage />,
+          },
+        ],
       },
     ],
   },
