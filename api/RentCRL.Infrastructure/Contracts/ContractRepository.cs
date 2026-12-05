@@ -33,5 +33,22 @@ namespace RentCRL.Infrastructure.Contracts
 
             return results;
         }
+
+        public async Task<Contract> AssignTenantAsync(Guid contractId, Guid tenantId)
+        {
+            var stringId = contractId.ToString();
+            var patchOperations = new List<PatchOperation>
+            {
+                PatchOperation.Set("/TenantId", tenantId),
+            };
+
+            var response = await GetContainer().PatchItemAsync<Contract>(
+                id: stringId,
+                partitionKey: new PartitionKey(stringId),
+                patchOperations
+            );
+
+            return response;
+        }
     }
 }

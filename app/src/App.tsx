@@ -1,15 +1,16 @@
 import { useAuth0 } from "@auth0/auth0-react";
-import { Box, Container, Typography } from "@mui/material";
+import { Alert, Box, Container, Typography } from "@mui/material";
 import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import LoginButton from "./components/auth/LoginButton";
 import SpinnerLoading from "./components/ui/SpinnerLoading";
 import { useUserContext } from "./contexts/UserContext";
 import useUser from "./services/users/useUser";
+import { getPendingInvitation } from "./services/invitations/pendingInvitation";
 import logo from "./static/img/logo.svg";
 
 function App() {
-  const { isAuthenticated, isLoading, user } = useAuth0();
+  const { isAuthenticated, isLoading, user, error: auth0Error } = useAuth0();
   const { setUserContext } = useUserContext();
   const email = user?.email || "";
   const { user: userSwr, isLoading: isLoadingSwr } = useUser(email);
@@ -33,7 +34,10 @@ function App() {
 
   useEffect(() => {
     if (isAuth0UserReady()) {
-      if (isUserReadyToBeInContext()) {
+      const pendingContractId = getPendingInvitation();
+      if (pendingContractId && !isLoadingSwr) {
+        navigate(`/invite?contractId=${pendingContractId}`);
+      } else if (isUserReadyToBeInContext()) {
         setUserContext(userSwr!);
         navigate("/dashboard");
       } else if (isUserMissingRole()) {
@@ -71,6 +75,13 @@ function App() {
           Connectez-vous pour accéder à votre tableau de bord et gérer vos
           quittances.
         </Typography>
+        {auth0Error && (
+          <Alert severity="warning" sx={{ mb: 3, textAlign: "left" }}>
+            {auth0Error.message}
+            {getPendingInvitation() &&
+              " Une fois votre email vérifié, reconnectez-vous : vous serez redirigé vers votre invitation."}
+          </Alert>
+        )}
         <LoginButton />
       </Container>
     </>

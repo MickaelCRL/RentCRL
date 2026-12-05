@@ -11,15 +11,18 @@ import {
 } from "@mui/material";
 import Contract from "../../model/Contract";
 import Property from "../../model/Property";
+import ContractActions from "./ContractActions";
 
 interface ContractsTableProps {
   contracts: Contract[];
   properties: Property[];
+  onMutate: () => void;
 }
 
 export default function ContractsTable({
   contracts,
   properties,
+  onMutate,
 }: ContractsTableProps) {
   if (!contracts || contracts.length === 0) return null;
 
@@ -39,6 +42,9 @@ export default function ContractsTable({
             <TableCell sx={{ fontWeight: "bold" }}>Loyer</TableCell>
             <TableCell sx={{ fontWeight: "bold" }}>Dates du bail</TableCell>
             <TableCell sx={{ fontWeight: "bold" }}>Statut</TableCell>
+            <TableCell align="right" sx={{ fontWeight: "bold" }}>
+              Actions
+            </TableCell>
           </TableRow>
         </TableHead>
         <TableBody>
@@ -70,6 +76,13 @@ export default function ContractsTable({
                 ) : (
                   <Chip label="En attente" color="warning" size="small" />
                 )}
+              </TableCell>
+              <TableCell align="right">
+                <ContractActions
+                  contractId={contract.id!}
+                  isPending={!contract.tenantId}
+                  onMutate={onMutate}
+                />
               </TableCell>
             </TableRow>
           ))}

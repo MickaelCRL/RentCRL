@@ -10,6 +10,11 @@ namespace RentCRL.Presentation.Users
             return user.FindFirstValue(ClaimTypes.Email);
         }
 
+        public static string GetAuth0Id(this ClaimsPrincipal user)
+        {
+            return user.FindFirstValue(ClaimTypes.NameIdentifier);
+        }
+
         public static async Task<bool> IsOwnerEmailMatchingAsync(this ClaimsPrincipal user, Guid ownerId, IOwnerService ownerService)
         {
             var result = await ownerService.GetOwnerByIdAsync(ownerId);

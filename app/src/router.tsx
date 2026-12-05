@@ -9,6 +9,7 @@ import NewContractPage from "./pages/contracts/new";
 import SelectRolePage from "./pages/select-role";
 import Dashboard from "./pages/dashboard";
 import EditPropertyPage from "./pages/properties/edit";
+import InvitePage from "./pages/invite";
 
 const router = createBrowserRouter([
   {
@@ -22,6 +23,10 @@ const router = createBrowserRouter([
   {
     path: "/registration",
     element: <Registration />,
+  },
+  {
+    path: "/invite",
+    element: <InvitePage />,
   },
   {
     path: "/",

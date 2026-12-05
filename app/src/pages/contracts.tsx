@@ -18,6 +18,7 @@ function Contracts() {
     contracts,
     isLoading: isContractsLoading,
     isError: isContractsError,
+    mutate: mutateContracts,
   } = useContracts(userContext?.id);
   const { properties, isLoading: isPropertiesLoading } = useProperties(
     userContext?.id,
@@ -79,6 +80,7 @@ function Contracts() {
             <ContractsTable
               contracts={contracts}
               properties={properties || []}
+              onMutate={mutateContracts}
             />
           )}
         </Box>
