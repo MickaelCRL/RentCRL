@@ -19,6 +19,7 @@ namespace RentCRL.Presentation.Contracts
         public const string ContractsRoute = "/owners/{ownerId:guid}/contracts";
         public const string ContractRoute = "/owners/{ownerId:guid}/contracts/{contractId:guid}";
         public const string ContractInvitationRoute = "/owners/{ownerId:guid}/contracts/{contractId:guid}/invite";
+        public const string TenantContractsRoute = "/tenants/{tenantId:guid}/contracts";
 
         public static void MapContractEndpoint(this IEndpointRouteBuilder app)
         {
@@ -41,6 +42,32 @@ namespace RentCRL.Presentation.Contracts
             app.MapPost(ContractInvitationRoute, InviteTenant)
                .RequireAuthorization()
                .WithName("InviteTenant");
+
+            app.MapGet(TenantContractsRoute, GetTenantContracts)
+               .RequireAuthorization()
+               .WithName("GetTenantContracts");
+        }
+
+        internal static async Task<IResult> GetTenantContracts(
+            Guid tenantId,
+            ITenantService tenantService,
+            IContractService contractService,
+            ClaimsPrincipal user
+        )
+        {
+            var isTenantEmailValid = await user.IsTenantEmailMatchingAsync(tenantId, tenantService);
+            if (!isTenantEmailValid)
+                return Results.Unauthorized();
+
+            var result = await contractService.GetTenantContractsAsync(tenantId);
+
+            if (result.IsSuccess)
+            {
+                var contracts = result.Value.Select(c => c.ToModel()).ToList();
+                return Results.Ok(contracts);
+            }
+
+            return Results.Problem(statusCode: StatusCodes.Status500InternalServerError);
         }
 
         internal static async Task<IResult> InviteTenant(

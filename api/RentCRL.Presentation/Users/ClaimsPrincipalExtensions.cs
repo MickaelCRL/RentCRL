@@ -25,5 +25,16 @@ namespace RentCRL.Presentation.Users
 
             return emailFromOwner == emailFromClaimsPrincipal;
         }
+
+        public static async Task<bool> IsTenantEmailMatchingAsync(this ClaimsPrincipal user, Guid tenantId, ITenantService tenantService)
+        {
+            var result = await tenantService.GetTenantByIdAsync(tenantId);
+            if (!result.IsSuccess) return false;
+
+            var emailFromTenant = result.Value.Email;
+            var emailFromClaimsPrincipal = user.GetEmail();
+
+            return emailFromTenant == emailFromClaimsPrincipal;
+        }
     }
 }

@@ -1,5 +1,6 @@
 import Contract from "../../model/Contract";
 import api from "../../api";
+import TenantContract from "../../model/TenantContract";
 
 export async function createContractAsync(ownerId: string, contract: Contract) {
   const response = await api.post(`/owners/${ownerId}/contracts`, contract);
@@ -30,5 +31,14 @@ export async function getContractByIdAsync(
   contractId: string,
 ) {
   const response = await api.get(`/owners/${ownerId}/contracts/${contractId}`);
+  return response.data;
+}
+
+export async function getTenantContractsAsync(
+  tenantId: string,
+): Promise<TenantContract[]> {
+  const response = await api.get<TenantContract[]>(
+    `/tenants/${tenantId}/contracts`,
+  );
   return response.data;
 }

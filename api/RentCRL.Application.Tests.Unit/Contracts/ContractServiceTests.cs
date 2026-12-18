@@ -3,6 +3,8 @@ using Moq;
 using RentCRL.Application.Contracts;
 using RentCRL.Domain.Base;
 using RentCRL.Domain.Contracts;
+using RentCRL.Domain.Properties;
+using RentCRL.Domain.Users;
 using RentCRL.Tests.Utils;
 using Shouldly;
 
@@ -12,6 +14,8 @@ namespace RentCRL.Application.Tests.Unit.Contracts
     {
         private Mock<IGuidProvider> _guidProviderMock;
         private Mock<IContractRepository> _contractRepositoryMock;
+        private Mock<IPropertyRepository> _propertyRepositoryMock;
+        private Mock<IOwnerRepository> _ownerRepositoryMock;
         private ContractService _contractService;
 
         [SetUp]
@@ -19,7 +23,14 @@ namespace RentCRL.Application.Tests.Unit.Contracts
         {
             _guidProviderMock = new Mock<IGuidProvider>();
             _contractRepositoryMock = new Mock<IContractRepository>();
-            _contractService = new ContractService(_guidProviderMock.Object, _contractRepositoryMock.Object);
+            _propertyRepositoryMock = new Mock<IPropertyRepository>();
+            _ownerRepositoryMock = new Mock<IOwnerRepository>();
+            _contractService = new ContractService(
+                _guidProviderMock.Object,
+                _contractRepositoryMock.Object,
+                _propertyRepositoryMock.Object,
+                _ownerRepositoryMock.Object
+            );
         }
 
         [Test, AutoData]
@@ -122,6 +133,114 @@ namespace RentCRL.Application.Tests.Unit.Contracts
 
             response.IsSuccess.ShouldBeTrue();
             response.Value.ShouldBeEmpty();
+        }
+
+        [Test, AutoData]
+        public async Task GetTenantContractsAsync_ContractExist_ReturnContractWithPropertyAndOwner(Guid tenantId, Guid ownerId, Guid propertyId)
+        {
+            var contract = ContractBuilder.Build()
+                .WithTenantId(tenantId)
+                .WithOwnerId(ownerId)
+                .WithPropertyId(propertyId)
+                .Create();
+
+            var property = PropertyBuilder.Build()
+                .WithId(propertyId)
+                .WithOwnerId(ownerId)
+                .Create();
+
+            var owner = OwnerBuilder.Build()
+                .WithId(ownerId)
+                .Create();
+
+            _contractRepositoryMock
+                .Setup(r => r.GetContractsByTenantIdAsync(tenantId))
+                .ReturnsAsync([contract]);
+
+            _propertyRepositoryMock
+                .Setup(r => r.GetByIdAsync(propertyId))
+                .ReturnsAsync(property);
+
+            _ownerRepositoryMock
+                .Setup(r => r.GetByIdAsync(ownerId))
+                .ReturnsAsync(owner);
+
+            var response = await _contractService.GetTenantContractsAsync(tenantId);
+
+            response.IsSuccess.ShouldBeTrue();
+            var tenantContract = response.Value.ShouldHaveSingleItem();
+            tenantContract.ContractId.ShouldBe(contract.Id);
+            tenantContract.Rent.ShouldBe(contract.Rent);
+            tenantContract.FamilyAllowanceFundAmount.ShouldBe(contract.FamilyAllowanceFundAmount);
+            tenantContract.PropertyName.ShouldBe(property.Name);
+            tenantContract.PropertyAddress.ShouldBe(property.Address);
+            tenantContract.OwnerFirstName.ShouldBe(owner.FirstName);
+            tenantContract.OwnerLastName.ShouldBe(owner.LastName);
+            tenantContract.OwnerEmail.ShouldBe(owner.Email);
+            tenantContract.OwnerAddress.ShouldBe(owner.Address);
+        }
+
+        [Test, AutoData]
+        public async Task GetTenantContractsAsync_ContractNotExist_ReturnEmptyList(Guid tenantId)
+        {
+            _contractRepositoryMock
+                .Setup(r => r.GetContractsByTenantIdAsync(tenantId))
+                .ReturnsAsync(new List<Contract>());
+
+            var response = await _contractService.GetTenantContractsAsync(tenantId);
+
+            response.IsSuccess.ShouldBeTrue();
+            response.Value.ShouldBeEmpty();
+        }
+
+        [Test, AutoData]
+        public async Task GetTenantContractsAsync_PropertyNotExist_ReturnFailure(Guid tenantId)
+        {
+            var contract = ContractBuilder.Build()
+                .WithTenantId(tenantId)
+                .Create();
+
+            _contractRepositoryMock
+                .Setup(r => r.GetContractsByTenantIdAsync(tenantId))
+                .ReturnsAsync([contract]);
+
+            _propertyRepositoryMock
+                .Setup(r => r.GetByIdAsync(contract.PropertyId))
+                .ReturnsAsync((Property)null);
+
+            var response = await _contractService.GetTenantContractsAsync(tenantId);
+
+            response.IsSuccess.ShouldBeFalse();
+            response.Error.ShouldBe(PropertyErrors.CouldNotFoundPropertyById);
+        }
+
+        [Test, AutoData]
+        public async Task GetTenantContractsAsync_OwnerNotExist_ReturnFailure(Guid tenantId)
+        {
+            var contract = ContractBuilder.Build()
+                .WithTenantId(tenantId)
+                .Create();
+
+            var property = PropertyBuilder.Build()
+                .WithId(contract.PropertyId)
+                .Create();
+
+            _contractRepositoryMock
+                .Setup(r => r.GetContractsByTenantIdAsync(tenantId))
+                .ReturnsAsync([contract]);
+
+            _propertyRepositoryMock
+                .Setup(r => r.GetByIdAsync(contract.PropertyId))
+                .ReturnsAsync(property);
+
+            _ownerRepositoryMock
+                .Setup(r => r.GetByIdAsync(contract.OwnerId))
+                .ReturnsAsync((Owner)null);
+
+            var response = await _contractService.GetTenantContractsAsync(tenantId);
+
+            response.IsSuccess.ShouldBeFalse();
+            response.Error.ShouldBe(UserErrors.CouldNotFindUserWithId);
         }
     }
 }

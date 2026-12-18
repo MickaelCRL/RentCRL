@@ -1,5 +1,7 @@
+import { Box, Typography } from "@mui/material";
 import Contract from "../../model/Contract";
 import Property from "../../model/Property";
+import Tenant from "../../model/Tenant";
 import { formatCurrency, formatDate } from "../../utils/format";
 import DataTable, { DataTableColumn } from "../ui/DataTable";
 import StatusChip from "../ui/StatusChip";
@@ -8,6 +10,7 @@ import ContractActions from "./ContractActions";
 interface ContractsTableProps {
   contracts: Contract[];
   properties: Property[];
+  tenants: Tenant[];
   isLoading?: boolean;
   onMutate: () => void;
 }
@@ -15,6 +18,7 @@ interface ContractsTableProps {
 export default function ContractsTable({
   contracts,
   properties,
+  tenants,
   isLoading,
   onMutate,
 }: ContractsTableProps) {
@@ -31,7 +35,27 @@ export default function ContractsTable({
     {
       id: "tenant",
       header: "Locataire",
-      render: (contract) => contract.tenantEmail || "—",
+      // Name once the invitation is accepted, email until then
+      render: (contract) => {
+        const tenant = tenants.find((t) => t.id === contract.tenantId);
+        if (!tenant) return contract.tenantEmail || "—";
+
+        return (
+          <Box sx={{ minWidth: 0 }}>
+            <Typography variant="body2" noWrap>
+              {tenant.firstName} {tenant.lastName}
+            </Typography>
+            <Typography
+              variant="caption"
+              color="text.secondary"
+              noWrap
+              component="div"
+            >
+              {tenant.email}
+            </Typography>
+          </Box>
+        );
+      },
     },
     {
       id: "rent",

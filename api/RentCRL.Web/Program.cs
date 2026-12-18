@@ -100,6 +100,7 @@ app.UseAuthorization();
 
 app.MapUserEndpoint();
 app.MapOwnerEndpoint();
+app.MapTenantEndpoint();
 app.MapPropertyEndpoint();
 app.MapContractEndpoint();
 app.MapInvitationEndpoint();

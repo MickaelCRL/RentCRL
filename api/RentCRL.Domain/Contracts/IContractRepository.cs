@@ -5,6 +5,7 @@ namespace RentCRL.Domain.Contracts
     public interface IContractRepository : IEntityRepository<Contract>
     {
         Task<List<Contract>> GetContractsByOwnerIdAsync(Guid ownerId);
+        Task<List<Contract>> GetContractsByTenantIdAsync(Guid tenantId);
         Task<Contract> AssignTenantAsync(Guid contractId, Guid tenantId);
     }
 }
