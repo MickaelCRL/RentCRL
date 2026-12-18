@@ -104,7 +104,7 @@ namespace RentCRL.Application.Tests.Unit.Properties
         }
 
         [Test, AutoData]
-        public async Task GetPropertiesByOwnerIdAsync_PropertyNotExist_ReturnFailure(Guid ownerId)
+        public async Task GetPropertiesByOwnerIdAsync_PropertyNotExist_ReturnEmptyList(Guid ownerId)
         {
             var properties = new List<Property>();
 
@@ -114,8 +114,8 @@ namespace RentCRL.Application.Tests.Unit.Properties
 
             var response = await _propertyService.GetPropertiesByOwnerIdAsync(ownerId);
 
-           response.IsSuccess.ShouldBeFalse();
-           response.Error.ShouldBe(PropertyErrors.CouldNotFoundPropertiesByOwnerId);
+            response.IsSuccess.ShouldBeTrue();
+            response.Value.ShouldBeEmpty();
         }
     }
 }

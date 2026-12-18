@@ -60,10 +60,7 @@ namespace RentCRL.Application.Properties
         public async Task<Result<List<Property>>> GetPropertiesByOwnerIdAsync(Guid ownerId)
         {
             var response = await _propertyRepository.GetPropertiesByOwnerIdAsync(ownerId);
-            if (response == null || response.Count == 0)
-                return PropertyErrors.CouldNotFoundPropertiesByOwnerId;
-
-            return response;
+            return response ?? [];
         }
     }
 }

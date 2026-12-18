@@ -7,23 +7,17 @@ function useProperties(ownerId?: string) {
     ownerId ? ["properties", ownerId] : null,
     ([, id]: [string, string]) => getPropertiesByOwnerIdAsync(id),
     {
-      onErrorRetry: (error, _key, _config, revalidate, { retryCount }) => {
-        if (error.status === 404) return;
+      onErrorRetry: (_error, _key, _config, revalidate, { retryCount }) => {
         if (retryCount >= 10) return;
         setTimeout(() => revalidate({ retryCount }), 5000);
       },
     },
   );
 
-  let isError = error;
-  if (error && error.status === 404) {
-    isError = null;
-  }
-
   return {
     properties: data,
     isLoading,
-    isError,
+    isError: !!error,
     mutate,
   };
 }

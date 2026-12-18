@@ -7,7 +7,7 @@ import {
 } from "react";
 import User from "../model/User";
 import { useAuth0 } from "@auth0/auth0-react";
-import { getUserByEmailAsync } from "../services/users/userServices";
+import { getCurrentUserAsync } from "../services/users/userServices";
 
 interface UserContextType {
   userContext?: User;
@@ -42,7 +42,7 @@ export const UserProvider = ({ children }: UserProviderProps) => {
       if (isAuthenticated && auth0User?.email) {
         try {
           setIsUserContextLoading(true);
-          const dbUser = await getUserByEmailAsync(auth0User.email);
+          const dbUser = await getCurrentUserAsync();
 
           if (dbUser) {
             setUserContext(dbUser);

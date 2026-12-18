@@ -42,6 +42,7 @@ namespace RentCRL.Presentation.Properties
 
         internal static async Task<IResult> PatchProperty(
            Guid ownerId,
+           Guid propertyId,
            PropertyModel propertyModel,
            IOwnerService ownerService,
            IPropertyService propertyService,
@@ -57,8 +58,21 @@ namespace RentCRL.Presentation.Properties
             if (!validationResult.IsValid)
                 return Results.ValidationProblem(validationResult.ToDictionary());
 
+            var propertyResult = await propertyService.GetPropertyByIdAsync(propertyId);
+            if (propertyResult.IsSuccess)
+            {
+                if (propertyResult.Value.OwnerId != ownerId)
+                    return Results.Forbid();
+            }
+            else
+            {
+                if (propertyResult.Error == PropertyErrors.CouldNotFoundPropertyById)
+                    return Results.NotFound();
+                return Results.Problem(statusCode: StatusCodes.Status500InternalServerError);
+            }
+
             var result = await propertyService.UpdatePropertyAsync(
-                propertyModel.Id,
+                propertyId,
                 propertyModel.Name,
                 propertyModel.Surface,
                 propertyModel.Status,
@@ -93,7 +107,10 @@ namespace RentCRL.Presentation.Properties
 
             if (result.IsSuccess)
             {
-                var property = result.Value;
+                if (result.Value.OwnerId != ownerId)
+                    return Results.Forbid();
+
+                var property = result.Value.ToModel();
                 return Results.Ok(property);
             }
 
@@ -151,13 +168,9 @@ namespace RentCRL.Presentation.Properties
 
             if (result.IsSuccess)
             {
-                Console.WriteLine(result.Value.ToString());
-                var properties = result.Value;
+                var properties = result.Value.Select(property => property.ToModel()).ToList();
                 return Results.Ok(properties);
             }
-
-            if (result.Error == PropertyErrors.CouldNotFoundPropertiesByOwnerId)
-                return Results.NotFound();
 
             return Results.Problem(statusCode: StatusCodes.Status500InternalServerError);
         }
