@@ -18,6 +18,7 @@ namespace RentCRL.Web.DependencyInjection
 
             services.AddTransient<IUserService, UserService>();
             services.AddTransient<IOwnerService, OwnerService>();
+            services.AddTransient<ITenantService, TenantService>();
             services.AddTransient<IPropertyService, PropertyService>();
             services.AddTransient<IContractService, ContractService>();
             services.AddTransient<IInvitationService, InvitationService>();

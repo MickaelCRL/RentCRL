@@ -1,6 +1,8 @@
 ﻿using RentCRL.Domain.Base;
 using RentCRL.Domain.Contracts;
+using RentCRL.Domain.Properties;
 using RentCRL.Domain.Results;
+using RentCRL.Domain.Users;
 
 namespace RentCRL.Application.Contracts
 {
@@ -8,11 +10,20 @@ namespace RentCRL.Application.Contracts
     {
         private readonly IGuidProvider _guidProvider;
         private readonly IContractRepository _contractRepository;
+        private readonly IPropertyRepository _propertyRepository;
+        private readonly IOwnerRepository _ownerRepository;
 
-        public ContractService(IGuidProvider guidProvider, IContractRepository contractRepository)
+        public ContractService(
+            IGuidProvider guidProvider,
+            IContractRepository contractRepository,
+            IPropertyRepository propertyRepository,
+            IOwnerRepository ownerRepository
+        )
         {
             _guidProvider = guidProvider;
             _contractRepository = contractRepository;
+            _propertyRepository = propertyRepository;
+            _ownerRepository = ownerRepository;
         }
 
         public async Task<Result<Contract>> CreateContractAsync(Guid ownerId, Guid propertyId, Guid? tenantId, string tenantEmail, decimal rent, decimal deposit, decimal familyAllowanceFundAmount, DateTimeOffset startDate, DateTimeOffset? endDate, string? note)
@@ -44,6 +55,41 @@ namespace RentCRL.Application.Contracts
         {
             var response = await _contractRepository.GetContractsByOwnerIdAsync(ownerId);
             return response ?? [];
+        }
+
+        public async Task<Result<List<TenantContract>>> GetTenantContractsAsync(Guid tenantId)
+        {
+            var contracts = await _contractRepository.GetContractsByTenantIdAsync(tenantId) ?? [];
+            var tenantContracts = new List<TenantContract>();
+
+            foreach (var contract in contracts)
+            {
+                var property = await _propertyRepository.GetByIdAsync(contract.PropertyId);
+                if (property == null)
+                    return PropertyErrors.CouldNotFoundPropertyById;
+
+                var owner = await _ownerRepository.GetByIdAsync(contract.OwnerId);
+                if (owner == null)
+                    return UserErrors.CouldNotFindUserWithId;
+
+                tenantContracts.Add(new TenantContract(
+                    contract.Id,
+                    contract.Rent,
+                    contract.Deposit,
+                    contract.FamilyAllowanceFundAmount,
+                    contract.StartDate,
+                    contract.EndDate,
+                    property.Name,
+                    property.Address,
+                    owner.FirstName,
+                    owner.LastName,
+                    owner.Email,
+                    owner.PhoneNumber,
+                    owner.Address
+                ));
+            }
+
+            return tenantContracts;
         }
     }
 }

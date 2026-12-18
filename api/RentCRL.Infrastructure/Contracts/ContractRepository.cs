@@ -34,6 +34,27 @@ namespace RentCRL.Infrastructure.Contracts
             return results;
         }
 
+        public async Task<List<Contract>> GetContractsByTenantIdAsync(Guid tenantId)
+        {
+            var feedIterator = GetContainer().GetItemLinqQueryable<Contract>(
+                              requestOptions: new QueryRequestOptions
+                              {
+                                  PartitionKey = null
+                              })
+                              .Where(c => c.TenantId == tenantId && c.EntityType == nameof(Contract))
+                              .ToFeedIterator();
+
+            var results = new List<Contract>();
+
+            while (feedIterator.HasMoreResults)
+            {
+                var response = await feedIterator.ReadNextAsync();
+                results.AddRange(response);
+            }
+
+            return results;
+        }
+
         public async Task<Contract> AssignTenantAsync(Guid contractId, Guid tenantId)
         {
             var stringId = contractId.ToString();

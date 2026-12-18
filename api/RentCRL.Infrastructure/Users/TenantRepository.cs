@@ -26,5 +26,29 @@ namespace RentCRL.Infrastructure.Users
             var response = await feedIterator.ReadNextAsync();
             return response.SingleOrDefault();
         }
+
+        public async Task<List<Tenant>> GetByIdsAsync(List<Guid> ids)
+        {
+            if (ids == null || ids.Count == 0)
+                return [];
+
+            var feedIterator = GetContainer().GetItemLinqQueryable<Tenant>(
+                              requestOptions: new QueryRequestOptions
+                              {
+                                  PartitionKey = null
+                              })
+                              .Where(u => ids.Contains(u.Id) && u.EntityType == nameof(Tenant))
+                              .ToFeedIterator();
+
+            var results = new List<Tenant>();
+
+            while (feedIterator.HasMoreResults)
+            {
+                var response = await feedIterator.ReadNextAsync();
+                results.AddRange(response);
+            }
+
+            return results;
+        }
     }
 }

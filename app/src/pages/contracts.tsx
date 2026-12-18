@@ -9,6 +9,7 @@ import PageHeader from "../components/ui/PageHeader";
 import { useUserContext } from "../contexts/UserContext";
 import useContracts from "../services/contracts/useContracts";
 import useProperties from "../services/properties/useProperties";
+import useTenants from "../services/tenants/useTenants";
 
 function Contracts() {
   const { userContext } = useUserContext();
@@ -21,6 +22,9 @@ function Contracts() {
   const { properties, isLoading: isPropertiesLoading } = useProperties(
     userContext?.id,
   );
+
+  // Tenant names are a nice-to-have: the table falls back to emails if this fails
+  const { tenants } = useTenants(userContext?.id);
 
   const isLoading = isContractsLoading || isPropertiesLoading;
 
@@ -53,6 +57,7 @@ function Contracts() {
       <ContractsTable
         contracts={contracts ?? []}
         properties={properties ?? []}
+        tenants={tenants ?? []}
         isLoading={isLoading}
         onMutate={() => mutate()}
       />
