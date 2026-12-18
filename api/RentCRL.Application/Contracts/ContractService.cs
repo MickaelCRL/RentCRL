@@ -43,11 +43,7 @@ namespace RentCRL.Application.Contracts
         public async Task<Result<List<Contract>>> GetContractsByOwnerIdAsync(Guid ownerId)
         {
             var response = await _contractRepository.GetContractsByOwnerIdAsync(ownerId);
-
-            if (response == null || response.Count == 0)
-                return ContractErrors.CouldNotFoundContractsByOwnerId;
-
-            return response;
+            return response ?? [];
         }
     }
 }

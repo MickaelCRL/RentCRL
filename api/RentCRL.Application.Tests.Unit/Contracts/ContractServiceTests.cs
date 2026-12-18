@@ -110,7 +110,7 @@ namespace RentCRL.Application.Tests.Unit.Contracts
         }
 
         [Test, AutoData]
-        public async Task GetContractsByOwnerIdAsync_ContractNotExist_ReturnFailure(Guid ownerId)
+        public async Task GetContractsByOwnerIdAsync_ContractNotExist_ReturnEmptyList(Guid ownerId)
         {
             var contracts = new List<Contract>();
 
@@ -120,8 +120,8 @@ namespace RentCRL.Application.Tests.Unit.Contracts
 
             var response = await _contractService.GetContractsByOwnerIdAsync(ownerId);
 
-            response.IsSuccess.ShouldBeFalse();
-            response.Error.ShouldBe(ContractErrors.CouldNotFoundContractsByOwnerId);
+            response.IsSuccess.ShouldBeTrue();
+            response.Value.ShouldBeEmpty();
         }
     }
 }

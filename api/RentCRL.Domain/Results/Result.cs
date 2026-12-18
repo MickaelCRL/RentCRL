@@ -13,11 +13,6 @@
 
         public static Result<TValue> Success<TValue>(TValue value) => new(value, true, Error.None);
 
-        public static Result<T> Failure<T>(object userErrors)
-        {
-            throw new NotImplementedException();
-        }
-
         protected internal Result(bool isSuccess, Error error)
         {
             if (isSuccess && error != Error.None)

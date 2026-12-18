@@ -7,23 +7,17 @@ function useContracts(ownerId?: string) {
     ownerId ? ["contracts", ownerId] : null,
     ([, id]: [string, string]) => getContractsByOwnerIdAsync(id),
     {
-      onErrorRetry: (error, _key, _config, revalidate, { retryCount }) => {
-        if (error.status === 404) return;
+      onErrorRetry: (_error, _key, _config, revalidate, { retryCount }) => {
         if (retryCount >= 10) return;
         setTimeout(() => revalidate({ retryCount }), 5000);
       },
     },
   );
 
-  let isError = error;
-  if (error && error.status === 404) {
-    isError = null;
-  }
-
   return {
     contracts: data,
     isLoading,
-    isError,
+    isError: !!error,
     mutate,
   };
 }

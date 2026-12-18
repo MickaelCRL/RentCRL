@@ -153,9 +153,6 @@ namespace RentCRL.Presentation.Contracts
                 return Results.Ok(contracts);
             }
 
-            if (result.Error == ContractErrors.CouldNotFoundContractsByOwnerId)
-                return Results.NotFound();
-
             return Results.Problem(statusCode: StatusCodes.Status500InternalServerError);
         }
 
