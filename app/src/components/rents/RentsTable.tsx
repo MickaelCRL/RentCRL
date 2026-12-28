@@ -1,6 +1,7 @@
 import { Box, Typography } from "@mui/material";
 import RentLine, { RentStatus } from "../../model/RentLine";
 import { formatCurrency, formatDate } from "../../utils/format";
+import { formatOccupancy, isProrated } from "../../utils/rents";
 import DataTable, { DataTableColumn } from "../ui/DataTable";
 import StatusChip, { StatusTone } from "../ui/StatusChip";
 import RentActions from "./RentActions";
@@ -39,8 +40,22 @@ export default function RentsTable({
       id: "total",
       header: "Loyer CC",
       align: "right",
-      width: 120,
-      render: (rent) => formatCurrency(rent.total),
+      width: 150,
+      render: (rent) => (
+        <Box>
+          {formatCurrency(rent.total)}
+          {isProrated(rent) && (
+            <Typography
+              variant="caption"
+              color="text.secondary"
+              component="div"
+              sx={{ mt: 0.5 }}
+            >
+              {formatOccupancy(rent)}
+            </Typography>
+          )}
+        </Box>
+      ),
     },
     {
       id: "housingAid",

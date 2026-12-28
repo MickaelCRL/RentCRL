@@ -1,5 +1,6 @@
 import { useAuth0 } from "@auth0/auth0-react";
 import LogoutIcon from "@mui/icons-material/Logout";
+import PersonOutlineIcon from "@mui/icons-material/PersonOutline";
 import {
   Avatar,
   Box,
@@ -12,6 +13,7 @@ import {
   Typography,
 } from "@mui/material";
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { useUserContext } from "../../contexts/UserContext";
 
 const roleLabels: Record<string, string> = {
@@ -52,7 +54,12 @@ function UserMenu() {
           <Avatar
             src={user.picture}
             alt={displayName}
-            sx={{ width: 32, height: 32, fontSize: 13, bgcolor: "primary.main" }}
+            sx={{
+              width: 32,
+              height: 32,
+              fontSize: 13,
+              bgcolor: "primary.main",
+            }}
           >
             {initials}
           </Avatar>
@@ -80,6 +87,16 @@ function UserMenu() {
           )}
         </Box>
         <Divider />
+        <MenuItem
+          component={Link}
+          to="/profile"
+          onClick={() => setAnchorEl(null)}
+        >
+          <ListItemIcon>
+            <PersonOutlineIcon fontSize="small" />
+          </ListItemIcon>
+          Mon profil
+        </MenuItem>
         <MenuItem onClick={handleLogout}>
           <ListItemIcon>
             <LogoutIcon fontSize="small" />

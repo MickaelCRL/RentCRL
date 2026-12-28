@@ -2,7 +2,9 @@ import { InputAdornment, TextField } from "@mui/material";
 import { useState } from "react";
 import Address from "../../model/Address";
 import Property from "../../model/Property";
-import { FormCard, FormRow, FormSection } from "../ui/FormCard";
+import { emptyAddress, isAddressComplete } from "../../utils/address";
+import AddressFields from "../ui/AddressFields";
+import { FormCard, FormSection } from "../ui/FormCard";
 
 interface PropertyFormProps {
   initialProperty?: Property;
@@ -10,14 +12,6 @@ interface PropertyFormProps {
   onSubmit: (property: Property) => Promise<void>;
   onCancel: () => void;
 }
-
-const emptyAddress: Address = {
-  line1: "",
-  line2: "",
-  postalCode: "",
-  city: "",
-  country: "France",
-};
 
 // Shared by the create and edit pages (they previously duplicated ~150 lines).
 function PropertyForm({
@@ -36,18 +30,8 @@ function PropertyForm({
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleAddressChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { name: field, value } = e.target;
-    setAddress((previous) => ({ ...previous, [field]: value }));
-  };
-
   const isValid =
-    name.trim() !== "" &&
-    Number(surface) > 0 &&
-    !!address.line1?.trim() &&
-    !!address.postalCode?.trim() &&
-    !!address.city?.trim() &&
-    !!address.country?.trim();
+    name.trim() !== "" && Number(surface) > 0 && isAddressComplete(address);
 
   const handleSubmit = async () => {
     setIsSubmitting(true);
@@ -96,42 +80,7 @@ function PropertyForm({
       </FormSection>
 
       <FormSection title="Adresse">
-        <TextField
-          label="Adresse"
-          name="line1"
-          value={address.line1}
-          onChange={handleAddressChange}
-          required
-        />
-        <TextField
-          label="Complément d'adresse"
-          name="line2"
-          value={address.line2}
-          onChange={handleAddressChange}
-        />
-        <FormRow>
-          <TextField
-            label="Code postal"
-            name="postalCode"
-            value={address.postalCode}
-            onChange={handleAddressChange}
-            required
-          />
-          <TextField
-            label="Ville"
-            name="city"
-            value={address.city}
-            onChange={handleAddressChange}
-            required
-          />
-        </FormRow>
-        <TextField
-          label="Pays"
-          name="country"
-          value={address.country}
-          onChange={handleAddressChange}
-          required
-        />
+        <AddressFields address={address} onChange={setAddress} />
       </FormSection>
     </FormCard>
   );

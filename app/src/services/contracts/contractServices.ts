@@ -12,6 +12,30 @@ export async function getContractsByOwnerIdAsync(ownerId?: string) {
   return response.data;
 }
 
+export type UpdateContractRequest = Pick<
+  Contract,
+  | "tenantEmail"
+  | "rent"
+  | "charges"
+  | "deposit"
+  | "familyAllowanceFundAmount"
+  | "endDate"
+  | "note"
+>;
+
+// Property and start date define the lease: the API does not accept them here
+export async function updateContractAsync(
+  ownerId: string,
+  contractId: string,
+  request: UpdateContractRequest,
+): Promise<Contract> {
+  const response = await api.patch<Contract>(
+    `/owners/${ownerId}/contracts/${contractId}`,
+    request,
+  );
+  return response.data;
+}
+
 export async function deleteContractByIdAsync(
   ownerId: string,
   contractId: string,

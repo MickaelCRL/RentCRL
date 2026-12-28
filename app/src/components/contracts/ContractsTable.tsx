@@ -2,6 +2,7 @@ import { Box, Typography } from "@mui/material";
 import Contract from "../../model/Contract";
 import Property from "../../model/Property";
 import Tenant from "../../model/Tenant";
+import { hasEnded, isCurrent } from "../../utils/contracts";
 import { formatCurrency, formatDate } from "../../utils/format";
 import DataTable, { DataTableColumn } from "../ui/DataTable";
 import StatusChip from "../ui/StatusChip";
@@ -77,12 +78,17 @@ export default function ContractsTable({
       id: "status",
       header: "Statut",
       width: 180,
-      render: (contract) =>
-        contract.tenantId ? (
+      render: (contract) => {
+        if (hasEnded(contract)) return <StatusChip label="Terminé" />;
+        if (!contract.tenantId) {
+          return <StatusChip label="Invitation en attente" tone="warning" />;
+        }
+        return isCurrent(contract) ? (
           <StatusChip label="Actif" tone="success" />
         ) : (
-          <StatusChip label="Invitation en attente" tone="warning" />
-        ),
+          <StatusChip label="À venir" tone="info" />
+        );
+      },
     },
   ];
 

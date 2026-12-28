@@ -277,5 +277,127 @@ namespace RentCRL.Application.Tests.Unit.Contracts
             response.IsSuccess.ShouldBeFalse();
             response.Error.ShouldBe(UserErrors.CouldNotFindUserWithId);
         }
+
+        [Test]
+        public async Task UpdateContractAsync_ContractExists_UpdateContract()
+        {
+            var contract = SetupContract(tenantId: Guid.NewGuid());
+            var endDate = new DateTimeOffset(2026, 6, 30, 0, 0, 0, TimeSpan.Zero);
+            var updatedContract = ContractBuilder.Build().Create();
+
+            _contractRepositoryMock
+                .Setup(r => r.UpdateContractAsync(contract.Id, contract.TenantEmail, 900m, 60m, 800m, 100m, endDate, "note"))
+                .ReturnsAsync(updatedContract);
+
+            var response = await _contractService.UpdateContractAsync(contract.Id, contract.TenantEmail, 900m, 60m, 800m, 100m, endDate, "note");
+
+            response.IsSuccess.ShouldBeTrue();
+            response.Value.ShouldBe(updatedContract);
+        }
+
+        [Test, AutoData]
+        public async Task UpdateContractAsync_ContractNotExist_ReturnFailure(Guid id)
+        {
+            _contractRepositoryMock
+                .Setup(r => r.GetByIdAsync(id))
+                .ReturnsAsync((Contract)null!);
+
+            var response = await _contractService.UpdateContractAsync(id, "tenant@example.com", 900m, 60m, 800m, 0m, null, "note");
+
+            response.Error.ShouldBe(ContractErrors.CouldNotFoundContractById);
+        }
+
+        [Test]
+        public async Task UpdateContractAsync_EmailChangedWithoutTenant_UpdateContract()
+        {
+            var contract = SetupContract(tenantId: null);
+
+            var response = await _contractService.UpdateContractAsync(contract.Id, "new@example.com", 900m, 60m, 800m, 0m, null, "note");
+
+            response.IsSuccess.ShouldBeTrue();
+            _contractRepositoryMock.Verify(r => r.UpdateContractAsync(contract.Id, "new@example.com", 900m, 60m, 800m, 0m, null, "note"), Times.Once);
+        }
+
+        [Test]
+        public async Task UpdateContractAsync_EmailChangedWithTenant_ReturnTenantAlreadyAssigned()
+        {
+            var contract = SetupContract(tenantId: Guid.NewGuid());
+
+            var response = await _contractService.UpdateContractAsync(contract.Id, "new@example.com", 900m, 60m, 800m, 0m, null, "note");
+
+            response.Error.ShouldBe(ContractErrors.TenantAlreadyAssigned);
+            VerifyContractNotUpdated();
+        }
+
+        [Test]
+        public async Task UpdateContractAsync_EndDateBeforeStartDate_ReturnFailure()
+        {
+            var contract = SetupContract(tenantId: Guid.NewGuid());
+
+            var response = await _contractService.UpdateContractAsync(contract.Id, contract.TenantEmail, 900m, 60m, 800m, 0m, contract.StartDate, "note");
+
+            response.Error.ShouldBe(ContractErrors.EndDateBeforeStartDate);
+            VerifyContractNotUpdated();
+        }
+
+        [Test]
+        public async Task UpdateContractAsync_RentPaidAfterEndDate_ReturnFailure()
+        {
+            var contract = SetupContract(tenantId: Guid.NewGuid());
+            SetupMarchRentPayment(contract);
+            var endDate = new DateTimeOffset(2026, 3, 30, 0, 0, 0, TimeSpan.Zero);
+
+            var response = await _contractService.UpdateContractAsync(contract.Id, contract.TenantEmail, 900m, 60m, 800m, 0m, endDate, "note");
+
+            response.Error.ShouldBe(ContractErrors.ContractHasRentPaymentsAfterEndDate);
+            VerifyContractNotUpdated();
+        }
+
+        [Test]
+        public async Task UpdateContractAsync_EndDateOnLastPaidDay_UpdateContract()
+        {
+            var contract = SetupContract(tenantId: Guid.NewGuid());
+            SetupMarchRentPayment(contract);
+            var endDate = new DateTimeOffset(2026, 3, 31, 0, 0, 0, TimeSpan.Zero);
+
+            var response = await _contractService.UpdateContractAsync(contract.Id, contract.TenantEmail, 900m, 60m, 800m, 0m, endDate, "note");
+
+            response.IsSuccess.ShouldBeTrue();
+        }
+
+        private Contract SetupContract(Guid? tenantId)
+        {
+            var contract = ContractBuilder.Build()
+                .WithTenantId(tenantId)
+                .WithDates(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero), null)
+                .Create();
+
+            _contractRepositoryMock
+                .Setup(r => r.GetByIdAsync(contract.Id))
+                .ReturnsAsync(contract);
+
+            return contract;
+        }
+
+        private void SetupMarchRentPayment(Contract contract)
+        {
+            var rentPayment = new RentPayment(
+                Guid.NewGuid(), contract.Id, contract.OwnerId, contract.TenantId!.Value, contract.PropertyId, "2026-03",
+                new DateTimeOffset(2026, 3, 1, 0, 0, 0, TimeSpan.Zero),
+                new DateTimeOffset(2026, 3, 31, 0, 0, 0, TimeSpan.Zero),
+                800m, 50m, 0m, new DateTimeOffset(2026, 3, 3, 0, 0, 0, TimeSpan.Zero)
+            );
+
+            _rentPaymentRepositoryMock
+                .Setup(r => r.GetByContractIdAsync(contract.Id))
+                .ReturnsAsync([rentPayment]);
+        }
+
+        private void VerifyContractNotUpdated()
+        {
+            _contractRepositoryMock.Verify(r => r.UpdateContractAsync(
+                It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<decimal>(), It.IsAny<decimal>(), It.IsAny<decimal>(),
+                It.IsAny<decimal>(), It.IsAny<DateTimeOffset?>(), It.IsAny<string>()), Times.Never);
+        }
     }
 }

@@ -41,5 +41,14 @@ namespace RentCRL.Application.Users
             var tenants = await _tenantRepository.GetByIdsAsync(tenantIds);
             return tenants ?? [];
         }
+
+        public async Task<Result<Tenant>> UpdateTenantAsync(Guid tenantId, string firstName, string lastName, string phoneNumber)
+        {
+            var tenant = await _tenantRepository.GetByIdAsync(tenantId);
+            if (tenant == null)
+                return UserErrors.CouldNotFindUserWithId;
+
+            return await _tenantRepository.UpdateTenantAsync(tenantId, firstName, lastName, phoneNumber);
+        }
     }
 }

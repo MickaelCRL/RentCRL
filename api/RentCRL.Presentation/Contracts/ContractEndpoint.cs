@@ -39,6 +39,10 @@ namespace RentCRL.Presentation.Contracts
                .RequireAuthorization()
                .WithName("GetContract");
 
+            app.MapPatch(ContractRoute, PatchContract)
+               .RequireAuthorization()
+               .WithName("PatchContract");
+
             app.MapPost(ContractInvitationRoute, InviteTenant)
                .RequireAuthorization()
                .WithName("InviteTenant");
@@ -124,6 +128,65 @@ namespace RentCRL.Presentation.Contracts
 
             if (result.Error == ContractErrors.CouldNotFoundContractById)
                 return Results.NotFound();
+
+            return Results.Problem(statusCode: StatusCodes.Status500InternalServerError);
+        }
+
+        internal static async Task<IResult> PatchContract(
+            Guid ownerId,
+            Guid contractId,
+            [FromBody] UpdateContractModel contractModel,
+            IOwnerService ownerService,
+            IContractService contractService,
+            IValidator<UpdateContractModel> validator,
+            ClaimsPrincipal user
+        )
+        {
+            var isOwnerEmailValid = await user.IsOwnerEmailMatchingAsync(ownerId, ownerService);
+            if (!isOwnerEmailValid)
+                return Results.Unauthorized();
+
+            var validationResult = validator.Validate(contractModel);
+            if (!validationResult.IsValid)
+                return Results.ValidationProblem(validationResult.ToDictionary());
+
+            var contractResult = await contractService.GetContractByIdAsync(contractId);
+            if (contractResult.IsSuccess)
+            {
+                if (contractResult.Value.OwnerId != ownerId)
+                    return Results.Forbid();
+            }
+            else
+            {
+                if (contractResult.Error == ContractErrors.CouldNotFoundContractById)
+                    return Results.NotFound();
+                return Results.Problem(statusCode: StatusCodes.Status500InternalServerError);
+            }
+
+            var result = await contractService.UpdateContractAsync(
+                contractId,
+                contractModel.TenantEmail,
+                contractModel.Rent,
+                contractModel.Charges,
+                contractModel.Deposit,
+                contractModel.FamilyAllowanceFundAmount,
+                contractModel.EndDate,
+                contractModel.Note ?? string.Empty
+            );
+
+            if (result.IsSuccess)
+            {
+                var contract = result.Value.ToModel();
+                return Results.Ok(contract);
+            }
+
+            if (result.Error == ContractErrors.CouldNotFoundContractById)
+                return Results.NotFound();
+
+            if (result.Error == ContractErrors.TenantAlreadyAssigned
+                || result.Error == ContractErrors.EndDateBeforeStartDate
+                || result.Error == ContractErrors.ContractHasRentPaymentsAfterEndDate)
+                return Results.Conflict(new { code = result.Error.Code });
 
             return Results.Problem(statusCode: StatusCodes.Status500InternalServerError);
         }

@@ -10,6 +10,9 @@ import NewContractPage from "./pages/contracts/new";
 import SelectRolePage from "./pages/select-role";
 import Dashboard from "./pages/dashboard";
 import EditPropertyPage from "./pages/properties/edit";
+import EditContractPage from "./pages/contracts/edit";
+import PropertyDetailPage from "./pages/properties/detail";
+import ProfilePage from "./pages/profile";
 import InvitePage from "./pages/invite";
 import Rents from "./pages/rents";
 
@@ -39,6 +42,10 @@ const router = createBrowserRouter([
         element: <Dashboard />,
       },
       {
+        path: "/profile",
+        element: <ProfilePage />,
+      },
+      {
         element: <RequireRole role="Owner" />,
         children: [
           {
@@ -48,6 +55,10 @@ const router = createBrowserRouter([
           {
             path: "/properties/new",
             element: <NewPropertyPage />,
+          },
+          {
+            path: "/properties/:id",
+            element: <PropertyDetailPage />,
           },
           {
             path: "/properties/:id/edit",
@@ -60,6 +71,10 @@ const router = createBrowserRouter([
           {
             path: "/contracts/new",
             element: <NewContractPage />,
+          },
+          {
+            path: "/contracts/:id/edit",
+            element: <EditContractPage />,
           },
           {
             path: "/rents",

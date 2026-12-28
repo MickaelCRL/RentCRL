@@ -36,5 +36,14 @@ namespace RentCRL.Application.Users
 
             return owner;
         }
+
+        public async Task<Result<Owner>> UpdateOwnerAsync(Guid ownerId, string firstName, string lastName, string phoneNumber, Address address)
+        {
+            var owner = await _ownerRepository.GetByIdAsync(ownerId);
+            if (owner == null)
+                return UserErrors.CouldNotFindUserWithId;
+
+            return await _ownerRepository.UpdateOwnerAsync(ownerId, firstName, lastName, phoneNumber, address);
+        }
     }
 }

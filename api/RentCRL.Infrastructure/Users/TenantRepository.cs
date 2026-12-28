@@ -50,5 +50,24 @@ namespace RentCRL.Infrastructure.Users
 
             return results;
         }
+
+        public async Task<Tenant> UpdateTenantAsync(Guid tenantId, string firstName, string lastName, string phoneNumber)
+        {
+            var stringId = tenantId.ToString();
+            var patchOperations = new List<PatchOperation>
+            {
+                PatchOperation.Replace("/FirstName", firstName),
+                PatchOperation.Replace("/LastName", lastName),
+                PatchOperation.Replace("/PhoneNumber", phoneNumber),
+            };
+
+            var response = await GetContainer().PatchItemAsync<Tenant>(
+                id: stringId,
+                partitionKey: new PartitionKey(stringId),
+                patchOperations
+            );
+
+            return response;
+        }
     }
 }

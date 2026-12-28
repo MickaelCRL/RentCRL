@@ -1,0 +1,11 @@
+﻿namespace RentCRL.Presentation.Users
+{
+    // The email is not editable: it links the profile to the Auth0 account
+    public record UpdateTenantModel
+    (
+        string FirstName,
+        string LastName,
+        string PhoneNumber
+    )
+    { }
+}

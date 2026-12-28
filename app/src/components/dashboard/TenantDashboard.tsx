@@ -12,25 +12,17 @@ import {
 } from "@mui/material";
 import { ReactNode } from "react";
 import { useUserContext } from "../../contexts/UserContext";
-import Address from "../../model/Address";
 import TenantContract from "../../model/TenantContract";
 import useTenantContracts from "../../services/contracts/useTenantContracts";
+import { formatAddress } from "../../utils/address";
+import { hasEnded } from "../../utils/contracts";
 import { formatCurrency, formatDate } from "../../utils/format";
 import TenantReceipts from "../rents/TenantReceipts";
 import EmptyState from "../ui/EmptyState";
 import ErrorState from "../ui/ErrorState";
+import InfoRow from "../ui/InfoRow";
 import PageHeader from "../ui/PageHeader";
-
-function formatAddress(address?: Address) {
-  if (!address) return "—";
-  return [
-    address.line1,
-    address.line2,
-    `${address.postalCode ?? ""} ${address.city ?? ""}`.trim(),
-  ]
-    .filter(Boolean)
-    .join(", ");
-}
+import StatusChip from "../ui/StatusChip";
 
 // Tenants mostly open the app from the invitation email on a phone:
 // cards stack on mobile and sit side by side from md.
@@ -57,9 +49,14 @@ function TenantDashboard() {
       );
     }
 
+    // Current leases first, ended ones stay visible below
+    const sortedContracts = [...contracts].sort(
+      (a, b) => Number(hasEnded(a)) - Number(hasEnded(b)),
+    );
+
     return (
       <Stack spacing={3}>
-        {contracts.map((contract) => (
+        {sortedContracts.map((contract) => (
           <TenantContractSection
             key={contract.contractId}
             contract={contract}
@@ -92,9 +89,12 @@ function TenantContractSection({ contract }: { contract: TenantContract }) {
       }}
     >
       <Paper sx={{ p: { xs: 2, sm: 3 } }}>
-        <Typography variant="overline" color="text.secondary">
-          Mon logement
-        </Typography>
+        <Box sx={{ display: "flex", justifyContent: "space-between" }}>
+          <Typography variant="overline" color="text.secondary">
+            Mon logement
+          </Typography>
+          {hasEnded(contract) && <StatusChip label="Bail terminé" />}
+        </Box>
         <Typography variant="h6">{contract.propertyName}</Typography>
         <Typography variant="body2" color="text.secondary">
           {formatAddress(contract.propertyAddress)}
@@ -200,19 +200,6 @@ function Amount({
           par mois
         </Typography>
       )}
-    </Box>
-  );
-}
-
-function InfoRow({ label, value }: { label: string; value: ReactNode }) {
-  return (
-    <Box sx={{ display: "flex", justifyContent: "space-between", gap: 2 }}>
-      <Typography variant="body2" color="text.secondary">
-        {label}
-      </Typography>
-      <Typography variant="body2" sx={{ textAlign: "right" }}>
-        {value}
-      </Typography>
     </Box>
   );
 }

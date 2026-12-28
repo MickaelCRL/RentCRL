@@ -92,5 +92,29 @@ namespace RentCRL.Infrastructure.Contracts
 
             return response;
         }
+
+        public async Task<Contract> UpdateContractAsync(Guid contractId, string tenantEmail, decimal rent, decimal charges, decimal deposit, decimal familyAllowanceFundAmount, DateTimeOffset? endDate, string note)
+        {
+            var stringId = contractId.ToString();
+            // Set instead of Replace: contracts created before charges existed have no "/Charges" path
+            var patchOperations = new List<PatchOperation>
+            {
+                PatchOperation.Set("/TenantEmail", tenantEmail),
+                PatchOperation.Set("/Rent", rent),
+                PatchOperation.Set("/Charges", charges),
+                PatchOperation.Set("/Deposit", deposit),
+                PatchOperation.Set("/FamilyAllowanceFundAmount", familyAllowanceFundAmount),
+                PatchOperation.Set("/EndDate", endDate),
+                PatchOperation.Set("/Note", note),
+            };
+
+            var response = await GetContainer().PatchItemAsync<Contract>(
+                id: stringId,
+                partitionKey: new PartitionKey(stringId),
+                patchOperations
+            );
+
+            return response;
+        }
     }
 }

@@ -8,5 +8,6 @@ namespace RentCRL.Domain.Contracts
         Task<List<Contract>> GetContractsByTenantIdAsync(Guid tenantId);
         Task<List<Contract>> GetContractsByPropertyIdAsync(Guid propertyId);
         Task<Contract> AssignTenantAsync(Guid contractId, Guid tenantId);
+        Task<Contract> UpdateContractAsync(Guid contractId, string tenantEmail, decimal rent, decimal charges, decimal deposit, decimal familyAllowanceFundAmount, DateTimeOffset? endDate, string note);
     }
 }

@@ -19,5 +19,11 @@ namespace RentCRL.Domain.Contracts
 
         public static readonly Error ContractHasRentPayments =
             new("ContractHasRentPayments", "Contract has recorded rent payments and cannot be deleted");
+
+        public static readonly Error EndDateBeforeStartDate =
+            new("EndDateBeforeStartDate", "End date must be after the start date");
+
+        public static readonly Error ContractHasRentPaymentsAfterEndDate =
+            new("ContractHasRentPaymentsAfterEndDate", "Contract has recorded rent payments covering days after the end date");
     }
 }
