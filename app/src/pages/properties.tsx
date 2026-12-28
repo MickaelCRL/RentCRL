@@ -7,13 +7,27 @@ import EmptyState from "../components/ui/EmptyState";
 import ErrorState from "../components/ui/ErrorState";
 import PageHeader from "../components/ui/PageHeader";
 import { useUserContext } from "../contexts/UserContext";
+import useContracts from "../services/contracts/useContracts";
 import useProperties from "../services/properties/useProperties";
 
 function Properties() {
   const { userContext } = useUserContext();
-  const { properties, isLoading, isError, mutate } = useProperties(
-    userContext?.id,
-  );
+  const {
+    properties,
+    isLoading: isPropertiesLoading,
+    isError: isPropertiesError,
+    mutate,
+  } = useProperties(userContext?.id);
+  // Occupancy comes from the leases
+  const {
+    contracts,
+    isLoading: isContractsLoading,
+    isError: isContractsError,
+    mutate: mutateContracts,
+  } = useContracts(userContext?.id);
+
+  const isLoading = isPropertiesLoading || isContractsLoading;
+  const isError = isPropertiesError || isContractsError;
 
   const addButton = (
     <Button
@@ -27,7 +41,16 @@ function Properties() {
   );
 
   const renderContent = () => {
-    if (isError) return <ErrorState onRetry={() => mutate()} />;
+    if (isError) {
+      return (
+        <ErrorState
+          onRetry={() => {
+            mutate();
+            mutateContracts();
+          }}
+        />
+      );
+    }
 
     if (!isLoading && (!properties || properties.length === 0)) {
       return (
@@ -43,6 +66,7 @@ function Properties() {
     return (
       <PropertiesTable
         properties={properties ?? []}
+        contracts={contracts ?? []}
         isLoading={isLoading}
         onMutate={() => mutate()}
       />

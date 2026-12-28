@@ -24,6 +24,7 @@ import {
   formatPeriod,
   toDateInputValue,
 } from "../../utils/format";
+import { isProrated } from "../../utils/rents";
 
 interface RecordPaymentDialogProps {
   rent: RentLine;
@@ -61,11 +62,6 @@ function RecordPaymentDialog({
   const isHousingAidValid =
     housingAidValue >= 0 && housingAidValue <= rent.total;
   const isValid = !!paidAt && paidAt <= today && isHousingAidValid;
-  const [year, month] = rent.period.split("-").map(Number);
-  const lastDayOfMonth = new Date(year, month, 0).getDate();
-  const isProrated =
-    Number(rent.occupancyStart.slice(8, 10)) !== 1 ||
-    Number(rent.occupancyEnd.slice(8, 10)) !== lastDayOfMonth;
 
   const handleSubmit = async () => {
     if (!userContext?.id || !isValid) return;
@@ -115,7 +111,7 @@ function RecordPaymentDialog({
             value={formatCurrency(rent.charges)}
           />
           <Row label="Total" value={formatCurrency(rent.total)} isBold />
-          {isProrated && (
+          {isProrated(rent) && (
             <Typography variant="caption" color="text.secondary">
               Montants calculés au prorata de l'occupation du{" "}
               {formatDate(rent.occupancyStart)} au{" "}

@@ -7,5 +7,6 @@ namespace RentCRL.Application.Users
     {
         Task<Result<Tenant>> GetTenantByIdAsync(Guid tenantId);
         Task<Result<List<Tenant>>> GetTenantsByOwnerIdAsync(Guid ownerId);
+        Task<Result<Tenant>> UpdateTenantAsync(Guid tenantId, string firstName, string lastName, string phoneNumber);
     }
 }

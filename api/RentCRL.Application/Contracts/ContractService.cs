@@ -45,6 +45,31 @@ namespace RentCRL.Application.Contracts
             return contract;
         }
 
+        // Ending a lease is an update of its end date. Property and start date never change: they define the lease.
+        public async Task<Result<Contract>> UpdateContractAsync(Guid contractId, string tenantEmail, decimal rent, decimal charges, decimal deposit, decimal familyAllowanceFundAmount, DateTimeOffset? endDate, string? note)
+        {
+            var contract = await _contractRepository.GetByIdAsync(contractId);
+            if (contract == null)
+                return ContractErrors.CouldNotFoundContractById;
+
+            // The email identifies who may accept the invitation: it is fixed once the tenant has joined
+            if (contract.TenantId.HasValue && !string.Equals(contract.TenantEmail, tenantEmail, StringComparison.OrdinalIgnoreCase))
+                return ContractErrors.TenantAlreadyAssigned;
+
+            if (endDate.HasValue)
+            {
+                if (endDate.Value.Date <= contract.StartDate.Date)
+                    return ContractErrors.EndDateBeforeStartDate;
+
+                // A recorded rent covering days after the end would leave a wrong receipt: it has to be cancelled first
+                var rentPayments = await _rentPaymentRepository.GetByContractIdAsync(contract.Id) ?? [];
+                if (rentPayments.Any(p => p.OccupancyEnd.Date > endDate.Value.Date))
+                    return ContractErrors.ContractHasRentPaymentsAfterEndDate;
+            }
+
+            return await _contractRepository.UpdateContractAsync(contractId, tenantEmail, rent, charges, deposit, familyAllowanceFundAmount, endDate, note);
+        }
+
         public async Task<Result> DeleteContractByIdAsync(Guid contractId)
         {
             var contract = await _contractRepository.GetByIdAsync(contractId);

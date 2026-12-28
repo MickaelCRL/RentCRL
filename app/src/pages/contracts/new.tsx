@@ -1,17 +1,40 @@
 import AddIcon from "@mui/icons-material/Add";
 import HomeWorkOutlinedIcon from "@mui/icons-material/HomeWorkOutlined";
 import { Button, Skeleton } from "@mui/material";
-import { Link } from "react-router-dom";
-import NewContractForm from "../../components/contracts/NewContractForm";
+import { Link, useNavigate } from "react-router-dom";
+import { useSWRConfig } from "swr";
+import ContractForm from "../../components/contracts/ContractForm";
 import EmptyState from "../../components/ui/EmptyState";
 import PageHeader from "../../components/ui/PageHeader";
+import { useNotification } from "../../contexts/NotificationContext";
 import { useUserContext } from "../../contexts/UserContext";
+import Contract from "../../model/Contract";
+import { createContractAsync } from "../../services/contracts/contractServices";
 import useProperties from "../../services/properties/useProperties";
 import { layout } from "../../theme";
 
 function NewContractPage() {
   const { userContext } = useUserContext();
   const { properties, isLoading } = useProperties(userContext?.id);
+  const { notify } = useNotification();
+  const { mutate } = useSWRConfig();
+  const navigate = useNavigate();
+
+  const handleSubmit = async (contract: Contract) => {
+    const ownerId = userContext?.id;
+    if (!ownerId) return;
+
+    try {
+      await createContractAsync(ownerId, contract);
+      await mutate(["contracts", ownerId]);
+      notify(
+        "Bail créé. Vous pouvez maintenant envoyer l'invitation au locataire.",
+      );
+      navigate("/contracts");
+    } catch {
+      notify("Le bail n'a pas pu être créé.", "error");
+    }
+  };
 
   const renderContent = () => {
     if (isLoading) {
@@ -44,7 +67,14 @@ function NewContractPage() {
       );
     }
 
-    return <NewContractForm properties={properties} />;
+    return (
+      <ContractForm
+        properties={properties}
+        submitLabel="Créer le bail"
+        onSubmit={handleSubmit}
+        onCancel={() => navigate("/contracts")}
+      />
+    );
   };
 
   return (

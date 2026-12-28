@@ -1,0 +1,82 @@
+﻿using RentCRL.Domain.RentPayments;
+using RentCRL.Infrastructure.RentPayments;
+using Serilog;
+using Shouldly;
+
+namespace RentCRL.Infrastructure.Tests.Integration.RentPayments
+{
+    public class RentPaymentRepositoryTests : BaseTests
+    {
+        private RentPaymentRepository _rentPaymentRepository;
+        private RentPayment _march;
+        private RentPayment _april;
+
+        [SetUp]
+        public async Task SetUp()
+        {
+            await BaseSetUp();
+            var silentLogger = new LoggerConfiguration().CreateLogger();
+            _rentPaymentRepository = new RentPaymentRepository(_cosmosDbTestEnvironment.Settings, _cosmosDbTestEnvironment.Client, silentLogger);
+
+            var contractId = Guid.NewGuid();
+            var ownerId = Guid.NewGuid();
+            var tenantId = Guid.NewGuid();
+            _march = CreateRentPayment(contractId, ownerId, tenantId, 3);
+            _april = CreateRentPayment(contractId, ownerId, tenantId, 4);
+            var unrelated = CreateRentPayment(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 3);
+
+            foreach (var rentPayment in new[] { _march, _april, unrelated })
+                await _rentPaymentRepository.AddAsync(rentPayment);
+        }
+
+        [Test]
+        public async Task GetByOwnerIdAndPeriodAsync_ReturnsPaymentsOfTheMonth()
+        {
+            var result = await _rentPaymentRepository.GetByOwnerIdAndPeriodAsync(_march.OwnerId, "2026-03");
+
+            result.ShouldBeEquivalentTo(new List<RentPayment> { _march });
+        }
+
+        [Test]
+        public async Task GetByTenantIdAsync_ReturnsTenantPayments()
+        {
+            var result = await _rentPaymentRepository.GetByTenantIdAsync(_march.TenantId);
+
+            result.Select(p => p.Id).ShouldBe([_march.Id, _april.Id], ignoreOrder: true);
+        }
+
+        [Test]
+        public async Task GetByContractIdAsync_ReturnsContractPayments()
+        {
+            var result = await _rentPaymentRepository.GetByContractIdAsync(_march.ContractId);
+
+            result.Select(p => p.Id).ShouldBe([_march.Id, _april.Id], ignoreOrder: true);
+        }
+
+        [Test]
+        public async Task GetByContractIdAndPeriodAsync_PaymentExists_ReturnsPayment()
+        {
+            var result = await _rentPaymentRepository.GetByContractIdAndPeriodAsync(_april.ContractId, "2026-04");
+
+            result.ShouldBeEquivalentTo(_april);
+        }
+
+        [Test]
+        public async Task GetByContractIdAndPeriodAsync_PaymentNotExist_ReturnsNull()
+        {
+            var result = await _rentPaymentRepository.GetByContractIdAndPeriodAsync(_april.ContractId, "2026-05");
+
+            result.ShouldBeNull();
+        }
+
+        private static RentPayment CreateRentPayment(Guid contractId, Guid ownerId, Guid tenantId, int month)
+        {
+            return new RentPayment(
+                Guid.NewGuid(), contractId, ownerId, tenantId, Guid.NewGuid(), $"2026-{month:D2}",
+                new DateTimeOffset(2026, month, 1, 0, 0, 0, TimeSpan.Zero),
+                new DateTimeOffset(2026, month, DateTime.DaysInMonth(2026, month), 0, 0, 0, TimeSpan.Zero),
+                800m, 50m, 200m, new DateTimeOffset(2026, month, 3, 10, 0, 0, TimeSpan.Zero)
+            );
+        }
+    }
+}

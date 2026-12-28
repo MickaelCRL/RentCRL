@@ -8,3 +8,11 @@ export async function getTenantsByOwnerIdAsync(
   const response = await api.get<Tenant[]>(`/owners/${ownerId}/tenants`);
   return response.data;
 }
+
+export async function updateTenantAsync(
+  tenantId: string,
+  profile: Pick<Tenant, "firstName" | "lastName" | "phoneNumber">,
+): Promise<Tenant> {
+  const response = await api.patch<Tenant>(`/tenants/${tenantId}`, profile);
+  return response.data;
+}

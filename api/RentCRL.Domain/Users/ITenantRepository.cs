@@ -6,5 +6,6 @@ namespace RentCRL.Domain.Users
     {
         Task<Tenant> GetByEmailAsync(string email);
         Task<List<Tenant>> GetByIdsAsync(List<Guid> ids);
+        Task<Tenant> UpdateTenantAsync(Guid tenantId, string firstName, string lastName, string phoneNumber);
     }
 }

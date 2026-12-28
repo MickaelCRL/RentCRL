@@ -110,5 +110,39 @@ namespace RentCRL.Application.Tests.Unit.Users
             response.IsSuccess.ShouldBeFalse();
             response.Error.ShouldBe(UserErrors.CouldNotFindUserWithId);
         }
+
+        [Test, AutoData]
+        public async Task UpdateOwnerAsync_OwnerExists_UpdateOwner(string firstName, string lastName)
+        {
+            var phoneNumber = _fixture.CreatePhoneNumber();
+            var address = new Address("12 rue", null, "75000", "Paris", "France");
+            var owner = OwnerBuilder.Build().Create();
+            var updatedOwner = OwnerBuilder.Build().Create();
+
+            _ownerRepositoryMock
+                .Setup(r => r.GetByIdAsync(owner.Id))
+                .ReturnsAsync(owner);
+
+            _ownerRepositoryMock
+                .Setup(r => r.UpdateOwnerAsync(owner.Id, firstName, lastName, phoneNumber, address))
+                .ReturnsAsync(updatedOwner);
+
+            var response = await _ownerService.UpdateOwnerAsync(owner.Id, firstName, lastName, phoneNumber, address);
+
+            response.Value.ShouldBe(updatedOwner);
+        }
+
+        [Test, AutoData]
+        public async Task UpdateOwnerAsync_OwnerNotExist_ReturnFailure(Guid id, string firstName, string lastName)
+        {
+            _ownerRepositoryMock
+                .Setup(r => r.GetByIdAsync(id))
+                .ReturnsAsync((Owner)null);
+
+            var response = await _ownerService.UpdateOwnerAsync(id, firstName, lastName, _fixture.CreatePhoneNumber(), null);
+
+            response.IsSuccess.ShouldBeFalse();
+            response.Error.ShouldBe(UserErrors.CouldNotFindUserWithId);
+        }
     }
 }

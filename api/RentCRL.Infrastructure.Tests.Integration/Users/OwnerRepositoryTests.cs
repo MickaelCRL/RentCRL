@@ -1,4 +1,5 @@
-﻿using AutoFixture;
+﻿using RentCRL.Domain;
+using AutoFixture;
 using RentCRL.Domain.Users;
 using RentCRL.Infrastructure.Users;
 using RentCRL.Tests.Utils;
@@ -74,6 +75,24 @@ namespace RentCRL.Infrastructure.Tests.Integration.Users
             var result = await _ownerRepository.GetByEmailAsync(email);
 
             result.ShouldBeNull();
+        }
+
+        [Test]
+        public async Task UpdateOwnerAsync_OwnerExists_UpdatesProfile()
+        {
+            var owner = OwnerBuilder.Build().Create();
+            var address = new Address("12 rue", null, "69000", "Lyon", "France");
+            await _cosmosDbTestEnvironment.GetEntitiesContainer().CreateItemAsync(owner);
+
+            await _ownerRepository.UpdateOwnerAsync(owner.Id, "Jeanne", "Martin", "+33612345678", address);
+
+            var result = await _ownerRepository.GetByIdAsync(owner.Id);
+            result.FirstName.ShouldBe("Jeanne");
+            result.LastName.ShouldBe("Martin");
+            result.PhoneNumber.ShouldBe("+33612345678");
+            result.Address.ShouldBe(address);
+            result.Email.ShouldBe(owner.Email);
+            result.Auth0Id.ShouldBe(owner.Auth0Id);
         }
     }
 }

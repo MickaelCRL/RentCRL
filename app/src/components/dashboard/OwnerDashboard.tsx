@@ -1,33 +1,64 @@
 import AddIcon from "@mui/icons-material/Add";
-import DescriptionOutlinedIcon from "@mui/icons-material/DescriptionOutlined";
+import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
 import EuroOutlinedIcon from "@mui/icons-material/EuroOutlined";
-import ForwardToInboxOutlinedIcon from "@mui/icons-material/ForwardToInboxOutlined";
 import HomeWorkOutlinedIcon from "@mui/icons-material/HomeWorkOutlined";
-import { Alert, Box, Button } from "@mui/material";
+import WarningAmberOutlinedIcon from "@mui/icons-material/WarningAmberOutlined";
+import { Alert, Box, Button, Stack } from "@mui/material";
 import { Link } from "react-router-dom";
 import { useUserContext } from "../../contexts/UserContext";
 import useContracts from "../../services/contracts/useContracts";
 import useProperties from "../../services/properties/useProperties";
-import { formatCurrency } from "../../utils/format";
+import useOwnerRents from "../../services/rents/useOwnerRents";
+import { hasEnded, isCurrent } from "../../utils/contracts";
+import { formatCurrency, getPeriod } from "../../utils/format";
+import ErrorState from "../ui/ErrorState";
 import PageHeader from "../ui/PageHeader";
 import StatCard from "./StatCard";
 
 function OwnerDashboard() {
   const { userContext } = useUserContext();
-  const { properties, isLoading: isPropertiesLoading } = useProperties(
-    userContext?.id,
-  );
-  const { contracts, isLoading: isContractsLoading } = useContracts(
-    userContext?.id,
+  const period = getPeriod();
+  const {
+    properties,
+    isLoading: isPropertiesLoading,
+    isError: isPropertiesError,
+    mutate: mutateProperties,
+  } = useProperties(userContext?.id);
+  const {
+    contracts,
+    isLoading: isContractsLoading,
+    isError: isContractsError,
+    mutate: mutateContracts,
+  } = useContracts(userContext?.id);
+  const {
+    rents,
+    isLoading: isRentsLoading,
+    isError: isRentsError,
+    mutate: mutateRents,
+  } = useOwnerRents(userContext?.id, period);
+
+  const isLoading = isPropertiesLoading || isContractsLoading;
+  const isError = isPropertiesError || isContractsError || isRentsError;
+
+  const propertyCount = properties?.length ?? 0;
+  const rentedCount = (properties ?? []).filter((p) =>
+    contracts?.some((c) => c.propertyId === p.id && isCurrent(c)),
+  ).length;
+  const vacantCount = propertyCount - rentedCount;
+  const pendingContracts = (contracts ?? []).filter(
+    (c) => !c.tenantId && !hasEnded(c),
   );
 
-  const activeContracts = (contracts ?? []).filter((c) => c.tenantId);
-  const pendingContracts = (contracts ?? []).filter((c) => !c.tenantId);
-  const monthlyRent = activeContracts.reduce(
-    (sum, c) => sum + (c.rent ?? 0) + (c.charges ?? 0),
-    0,
-  );
-  const isLoading = isPropertiesLoading || isContractsLoading;
+  const sumTotals = (lines: typeof rents = []) =>
+    lines.reduce((sum, r) => sum + r.total, 0);
+  const lateRents = (rents ?? []).filter((r) => r.status === "Late");
+  const receivedAmount = sumTotals(rents?.filter((r) => r.status === "Paid"));
+
+  const handleRetry = () => {
+    mutateProperties();
+    mutateContracts();
+    mutateRents();
+  };
 
   return (
     <>
@@ -46,62 +77,113 @@ function OwnerDashboard() {
         }
       />
 
+      {isError && (
+        <Box sx={{ mb: 3 }}>
+          <ErrorState
+            message="Certaines données n'ont pas pu être chargées : les chiffres ci-dessous peuvent être incomplets."
+            onRetry={handleRetry}
+          />
+        </Box>
+      )}
+
       <Box
         sx={{
           display: "grid",
           gridTemplateColumns: {
             xs: "1fr",
-            sm: "repeat(2, 1fr)",
-            lg: "repeat(4, 1fr)",
+            sm: "repeat(2, minmax(0, 1fr))",
+            lg: "repeat(4, minmax(0, 1fr))",
           },
           gap: 2,
           mb: 3,
         }}
       >
         <StatCard
-          label="Biens"
-          value={properties?.length ?? 0}
+          label="Biens loués"
+          value={`${rentedCount} / ${propertyCount}`}
           icon={<HomeWorkOutlinedIcon />}
           isLoading={isLoading}
         />
         <StatCard
-          label="Baux actifs"
-          value={activeContracts.length}
-          icon={<DescriptionOutlinedIcon />}
-          isLoading={isLoading}
-        />
-        <StatCard
-          label="Invitations en attente"
-          value={pendingContracts.length}
-          icon={<ForwardToInboxOutlinedIcon />}
-          isLoading={isLoading}
-        />
-        <StatCard
-          label="Loyers charges comprises (baux actifs)"
-          value={formatCurrency(monthlyRent)}
+          label="Attendu ce mois-ci"
+          value={formatCurrency(sumTotals(rents))}
           icon={<EuroOutlinedIcon />}
-          isLoading={isLoading}
+          isLoading={isRentsLoading}
+        />
+        <StatCard
+          label="Encaissé ce mois-ci"
+          value={formatCurrency(receivedAmount)}
+          icon={<CheckCircleOutlineIcon />}
+          isLoading={isRentsLoading}
+        />
+        <StatCard
+          label="En retard ce mois-ci"
+          value={formatCurrency(sumTotals(lateRents))}
+          icon={<WarningAmberOutlinedIcon />}
+          isLoading={isRentsLoading}
         />
       </Box>
 
-      {!isLoading && pendingContracts.length > 0 && (
-        <Alert
-          severity="info"
-          action={
-            <Button
-              color="inherit"
-              size="small"
-              component={Link}
-              to="/contracts"
+      {!isError && (
+        <Stack spacing={1.5}>
+          {lateRents.length > 0 && (
+            <Alert
+              severity="warning"
+              action={
+                <Button
+                  color="inherit"
+                  size="small"
+                  component={Link}
+                  to="/rents"
+                >
+                  Voir les loyers
+                </Button>
+              }
             >
-              Voir les baux
-            </Button>
-          }
-        >
-          {pendingContracts.length === 1
-            ? "Un locataire n'a pas encore accepté son invitation."
-            : `${pendingContracts.length} locataires n'ont pas encore accepté leur invitation.`}
-        </Alert>
+              {lateRents.length === 1
+                ? `Le loyer de ${lateRents[0].tenantFirstName} ${lateRents[0].tenantLastName} (${lateRents[0].propertyName}) est en retard.`
+                : `${lateRents.length} loyers sont en retard ce mois-ci.`}
+            </Alert>
+          )}
+          {!isLoading && pendingContracts.length > 0 && (
+            <Alert
+              severity="info"
+              action={
+                <Button
+                  color="inherit"
+                  size="small"
+                  component={Link}
+                  to="/contracts"
+                >
+                  Voir les baux
+                </Button>
+              }
+            >
+              {pendingContracts.length === 1
+                ? "Un locataire n'a pas encore accepté son invitation."
+                : `${pendingContracts.length} locataires n'ont pas encore accepté leur invitation.`}
+            </Alert>
+          )}
+          {!isLoading && vacantCount > 0 && (
+            <Alert
+              severity="info"
+              action={
+                <Button
+                  color="inherit"
+                  size="small"
+                  component={Link}
+                  to="/properties"
+                >
+                  Voir les biens
+                </Button>
+              }
+            >
+              {vacantCount === 1
+                ? "Un de vos biens est vacant."
+                : `${vacantCount} de vos biens sont vacants.`}
+            </Alert>
+          )}
+        </Stack>
       )}
     </>
   );

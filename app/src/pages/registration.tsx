@@ -3,6 +3,7 @@ import { useAuth0 } from "@auth0/auth0-react";
 import { useNavigate } from "react-router-dom";
 import { Box, Button, CircularProgress, TextField } from "@mui/material";
 import AuthLayout from "../components/layout/AuthLayout";
+import AddressFields from "../components/ui/AddressFields";
 import { FormRow, FormSection } from "../components/ui/FormCard";
 import { useNotification } from "../contexts/NotificationContext";
 import { useUserContext } from "../contexts/UserContext";
@@ -10,6 +11,7 @@ import Address from "../model/Address";
 import Owner from "../model/Owner";
 import Regexes from "../model/Regexes";
 import { createOwnerAsync } from "../services/users/ownerServices";
+import { emptyAddress, isAddressComplete } from "../utils/address";
 
 const Registration = () => {
   const { user, isAuthenticated } = useAuth0();
@@ -22,13 +24,7 @@ const Registration = () => {
   const [lastName, setLastName] = useState(user?.family_name || "");
   const [phoneNumber, setPhoneNumber] = useState("");
   const [phoneNumberError, setPhoneNumberError] = useState("");
-  const [address, setAddress] = useState<Address>({
-    line1: "",
-    line2: "",
-    postalCode: "",
-    city: "",
-    country: "France",
-  });
+  const [address, setAddress] = useState<Address>(emptyAddress);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
@@ -54,11 +50,6 @@ const Registration = () => {
     setPhoneNumberError(
       value.match(Regexes.phoneNumber) ? "" : "Numéro de téléphone invalide",
     );
-  };
-
-  const handleAddressChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { name, value } = e.target;
-    setAddress((previous) => ({ ...previous, [name]: value }));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -91,10 +82,7 @@ const Registration = () => {
     lastName.trim() !== "" &&
     phoneNumber !== "" &&
     phoneNumberError === "" &&
-    !!address.line1?.trim() &&
-    !!address.postalCode?.trim() &&
-    !!address.city?.trim() &&
-    !!address.country?.trim();
+    isAddressComplete(address);
 
   if (!user) return null;
 
@@ -136,42 +124,7 @@ const Registration = () => {
         </FormSection>
 
         <FormSection title="Adresse légale">
-          <TextField
-            label="Adresse"
-            name="line1"
-            value={address.line1}
-            onChange={handleAddressChange}
-            required
-          />
-          <TextField
-            label="Complément d'adresse"
-            name="line2"
-            value={address.line2}
-            onChange={handleAddressChange}
-          />
-          <FormRow>
-            <TextField
-              label="Code postal"
-              name="postalCode"
-              value={address.postalCode}
-              onChange={handleAddressChange}
-              required
-            />
-            <TextField
-              label="Ville"
-              name="city"
-              value={address.city}
-              onChange={handleAddressChange}
-              required
-            />
-          </FormRow>
-          <TextField
-            label="Pays"
-            name="country"
-            value={address.country}
-            onChange={handleAddressChange}
-            required
-          />
+          <AddressFields address={address} onChange={setAddress} />
         </FormSection>
 
         <Button

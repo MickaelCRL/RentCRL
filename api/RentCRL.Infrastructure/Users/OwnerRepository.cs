@@ -1,5 +1,6 @@
 ﻿using Microsoft.Azure.Cosmos;
 using Microsoft.Azure.Cosmos.Linq;
+using RentCRL.Domain;
 using RentCRL.Domain.Users;
 using RentCRL.Infrastructure.Base;
 using RentCRL.Infrastructure.Database;
@@ -25,6 +26,26 @@ namespace RentCRL.Infrastructure.Users
 
             var response = await feedIterator.ReadNextAsync();
             return response.SingleOrDefault();
+        }
+
+        public async Task<Owner> UpdateOwnerAsync(Guid ownerId, string firstName, string lastName, string phoneNumber, Address address)
+        {
+            var stringId = ownerId.ToString();
+            var patchOperations = new List<PatchOperation>
+            {
+                PatchOperation.Replace("/FirstName", firstName),
+                PatchOperation.Replace("/LastName", lastName),
+                PatchOperation.Replace("/PhoneNumber", phoneNumber),
+                PatchOperation.Replace("/Address", address),
+            };
+
+            var response = await GetContainer().PatchItemAsync<Owner>(
+                id: stringId,
+                partitionKey: new PartitionKey(stringId),
+                patchOperations
+            );
+
+            return response;
         }
     }
 }

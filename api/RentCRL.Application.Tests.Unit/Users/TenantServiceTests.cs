@@ -99,5 +99,37 @@ namespace RentCRL.Application.Tests.Unit.Users
             response.Value.ShouldBeEmpty();
             _tenantRepositoryMock.Verify(r => r.GetByIdsAsync(It.IsAny<List<Guid>>()), Times.Never);
         }
+
+        [Test, AutoData]
+        public async Task UpdateTenantAsync_TenantExists_UpdateTenant(string firstName, string lastName, string phoneNumber)
+        {
+            var tenant = TenantBuilder.Build().Create();
+            var updatedTenant = TenantBuilder.Build().Create();
+
+            _tenantRepositoryMock
+                .Setup(r => r.GetByIdAsync(tenant.Id))
+                .ReturnsAsync(tenant);
+
+            _tenantRepositoryMock
+                .Setup(r => r.UpdateTenantAsync(tenant.Id, firstName, lastName, phoneNumber))
+                .ReturnsAsync(updatedTenant);
+
+            var response = await _tenantService.UpdateTenantAsync(tenant.Id, firstName, lastName, phoneNumber);
+
+            response.Value.ShouldBe(updatedTenant);
+        }
+
+        [Test, AutoData]
+        public async Task UpdateTenantAsync_TenantNotExist_ReturnFailure(Guid id, string firstName, string lastName, string phoneNumber)
+        {
+            _tenantRepositoryMock
+                .Setup(r => r.GetByIdAsync(id))
+                .ReturnsAsync((Tenant)null);
+
+            var response = await _tenantService.UpdateTenantAsync(id, firstName, lastName, phoneNumber);
+
+            response.IsSuccess.ShouldBeFalse();
+            response.Error.ShouldBe(UserErrors.CouldNotFindUserWithId);
+        }
     }
 }

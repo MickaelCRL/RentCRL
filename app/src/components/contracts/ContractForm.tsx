@@ -1,16 +1,17 @@
-import { InputAdornment, MenuItem, TextField } from "@mui/material";
+import { Alert, InputAdornment, MenuItem, TextField } from "@mui/material";
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { useSWRConfig } from "swr";
-import { useNotification } from "../../contexts/NotificationContext";
-import { useUserContext } from "../../contexts/UserContext";
 import Contract from "../../model/Contract";
 import Property from "../../model/Property";
-import { createContractAsync } from "../../services/contracts/contractServices";
+import { getDay } from "../../utils/contracts";
 import { FormCard, FormRow, FormSection } from "../ui/FormCard";
 
-interface NewContractFormProps {
+interface ContractFormProps {
   properties: Property[];
+  // Editing when provided: property and start date are then read-only
+  initialContract?: Contract;
+  submitLabel: string;
+  onSubmit: (contract: Contract) => Promise<void>;
+  onCancel: () => void;
 }
 
 type ContractFormValues = Record<
@@ -21,36 +22,50 @@ type ContractFormValues = Record<
   | "deposit"
   | "familyAllowanceFundAmount"
   | "startDate"
-  | "endDate",
+  | "endDate"
+  | "note",
   string
 >;
 
-const initialValues: ContractFormValues = {
-  propertyId: "",
-  tenantEmail: "",
-  rent: "",
-  charges: "",
-  deposit: "",
-  familyAllowanceFundAmount: "",
-  startDate: "",
-  endDate: "",
-};
+function getInitialValues(
+  properties: Property[],
+  contract?: Contract,
+): ContractFormValues {
+  return {
+    propertyId:
+      contract?.propertyId ??
+      (properties.length === 1 ? (properties[0].id ?? "") : ""),
+    tenantEmail: contract?.tenantEmail ?? "",
+    rent: contract?.rent?.toString() ?? "",
+    charges: contract?.charges?.toString() ?? "",
+    deposit: contract?.deposit?.toString() ?? "",
+    familyAllowanceFundAmount:
+      contract?.familyAllowanceFundAmount?.toString() ?? "",
+    startDate: getDay(contract?.startDate),
+    endDate: getDay(contract?.endDate),
+    note: contract?.note ?? "",
+  };
+}
 
 const euroAdornment = {
   input: { endAdornment: <InputAdornment position="end">€</InputAdornment> },
   htmlInput: { min: 0, step: "0.01" },
 };
 
-export default function NewContractForm({ properties }: NewContractFormProps) {
-  const [values, setValues] = useState<ContractFormValues>({
-    ...initialValues,
-    propertyId: properties.length === 1 ? (properties[0].id ?? "") : "",
-  });
+// Shared by the create and edit pages
+export default function ContractForm({
+  properties,
+  initialContract,
+  submitLabel,
+  onSubmit,
+  onCancel,
+}: ContractFormProps) {
+  const [values, setValues] = useState<ContractFormValues>(() =>
+    getInitialValues(properties, initialContract),
+  );
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const { userContext } = useUserContext();
-  const { notify } = useNotification();
-  const { mutate } = useSWRConfig();
-  const navigate = useNavigate();
+  const isEditing = !!initialContract;
+  const hasTenant = !!initialContract?.tenantId;
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
@@ -70,12 +85,10 @@ export default function NewContractForm({ properties }: NewContractFormProps) {
     !isEndDateInvalid;
 
   const handleSubmit = async () => {
-    const ownerId = userContext?.id;
-    if (!ownerId) return;
-
     setIsSubmitting(true);
     try {
-      const contract: Contract = {
+      await onSubmit({
+        ...initialContract,
         propertyId: values.propertyId,
         tenantEmail: values.tenantEmail.trim(),
         rent: Number(values.rent),
@@ -86,16 +99,8 @@ export default function NewContractForm({ properties }: NewContractFormProps) {
         ),
         startDate: values.startDate,
         endDate: values.endDate || undefined,
-      };
-
-      await createContractAsync(ownerId, contract);
-      await mutate(["contracts", ownerId]);
-      notify(
-        "Bail créé. Vous pouvez maintenant envoyer l'invitation au locataire.",
-      );
-      navigate("/contracts");
-    } catch {
-      notify("Le bail n'a pas pu être créé.", "error");
+        note: values.note.trim(),
+      });
     } finally {
       setIsSubmitting(false);
     }
@@ -103,11 +108,11 @@ export default function NewContractForm({ properties }: NewContractFormProps) {
 
   return (
     <FormCard
-      submitLabel="Créer le bail"
+      submitLabel={submitLabel}
       isSubmitting={isSubmitting}
       isSubmitDisabled={!isValid}
       onSubmit={handleSubmit}
-      onCancel={() => navigate("/contracts")}
+      onCancel={onCancel}
     >
       <FormSection title="Logement et locataire">
         <TextField
@@ -116,6 +121,7 @@ export default function NewContractForm({ properties }: NewContractFormProps) {
           name="propertyId"
           value={values.propertyId}
           onChange={handleChange}
+          disabled={isEditing}
           required
         >
           {properties.map((property) => (
@@ -130,12 +136,24 @@ export default function NewContractForm({ properties }: NewContractFormProps) {
           type="email"
           value={values.tenantEmail}
           onChange={handleChange}
-          helperText="L'invitation sera envoyée à cette adresse."
+          helperText={
+            hasTenant
+              ? "Le locataire a accepté l'invitation : son email n'est plus modifiable."
+              : "L'invitation sera envoyée à cette adresse."
+          }
+          disabled={hasTenant}
           required
         />
       </FormSection>
 
       <FormSection title="Montants">
+        {isEditing && (
+          <Alert severity="info">
+            Les nouveaux montants s'appliquent à tous les mois qui ne sont pas
+            encore marqués payés, y compris les mois passés. Les quittances déjà
+            délivrées ne changent pas.
+          </Alert>
+        )}
         <FormRow>
           <TextField
             label="Loyer hors charges"
@@ -185,6 +203,7 @@ export default function NewContractForm({ properties }: NewContractFormProps) {
             type="date"
             value={values.startDate}
             onChange={handleChange}
+            disabled={isEditing}
             required
             slotProps={{ inputLabel: { shrink: true } }}
           />
@@ -204,6 +223,18 @@ export default function NewContractForm({ properties }: NewContractFormProps) {
             }}
           />
         </FormRow>
+      </FormSection>
+
+      <FormSection title="Note">
+        <TextField
+          label="Note (optionnel)"
+          name="note"
+          value={values.note}
+          onChange={handleChange}
+          helperText="Visible par vous uniquement."
+          multiline
+          minRows={2}
+        />
       </FormSection>
     </FormCard>
   );
