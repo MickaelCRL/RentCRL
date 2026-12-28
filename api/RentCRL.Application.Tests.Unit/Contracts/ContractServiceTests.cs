@@ -4,6 +4,7 @@ using RentCRL.Application.Contracts;
 using RentCRL.Domain.Base;
 using RentCRL.Domain.Contracts;
 using RentCRL.Domain.Properties;
+using RentCRL.Domain.RentPayments;
 using RentCRL.Domain.Users;
 using RentCRL.Tests.Utils;
 using Shouldly;
@@ -16,6 +17,7 @@ namespace RentCRL.Application.Tests.Unit.Contracts
         private Mock<IContractRepository> _contractRepositoryMock;
         private Mock<IPropertyRepository> _propertyRepositoryMock;
         private Mock<IOwnerRepository> _ownerRepositoryMock;
+        private Mock<IRentPaymentRepository> _rentPaymentRepositoryMock;
         private ContractService _contractService;
 
         [SetUp]
@@ -25,11 +27,13 @@ namespace RentCRL.Application.Tests.Unit.Contracts
             _contractRepositoryMock = new Mock<IContractRepository>();
             _propertyRepositoryMock = new Mock<IPropertyRepository>();
             _ownerRepositoryMock = new Mock<IOwnerRepository>();
+            _rentPaymentRepositoryMock = new Mock<IRentPaymentRepository>();
             _contractService = new ContractService(
                 _guidProviderMock.Object,
                 _contractRepositoryMock.Object,
                 _propertyRepositoryMock.Object,
-                _ownerRepositoryMock.Object
+                _ownerRepositoryMock.Object,
+                _rentPaymentRepositoryMock.Object
             );
         }
 
@@ -48,6 +52,35 @@ namespace RentCRL.Application.Tests.Unit.Contracts
 
             _contractRepositoryMock.Verify(r => r.DeleteAsync(id), Times.Once);
             response.IsSuccess.ShouldBeTrue();
+        }
+
+        [Test, AutoData]
+        public async Task DeleteContractByIdAsync_ContractHasRentPayments_ReturnContractHasRentPayments(Guid id)
+        {
+            var contract = ContractBuilder.Build()
+                .WithId(id)
+                .Create();
+
+            var rentPayment = new RentPayment(
+                Guid.NewGuid(), id, contract.OwnerId, Guid.NewGuid(), contract.PropertyId, "2026-03",
+                new DateTimeOffset(2026, 3, 1, 0, 0, 0, TimeSpan.Zero),
+                new DateTimeOffset(2026, 3, 31, 0, 0, 0, TimeSpan.Zero),
+                800m, 50m, 0m, new DateTimeOffset(2026, 3, 3, 0, 0, 0, TimeSpan.Zero)
+            );
+
+            _contractRepositoryMock
+               .Setup(r => r.GetByIdAsync(id))
+               .ReturnsAsync(contract);
+
+            _rentPaymentRepositoryMock
+               .Setup(r => r.GetByContractIdAsync(id))
+               .ReturnsAsync([rentPayment]);
+
+            var response = await _contractService.DeleteContractByIdAsync(id);
+
+            _contractRepositoryMock.Verify(r => r.DeleteAsync(It.IsAny<Guid>()), Times.Never);
+            response.IsSuccess.ShouldBeFalse();
+            response.Error.ShouldBe(ContractErrors.ContractHasRentPayments);
         }
 
         [Test, AutoData]
@@ -70,6 +103,7 @@ namespace RentCRL.Application.Tests.Unit.Contracts
         {
             // Arrange
             decimal rent = 1000;
+            decimal charges = 80;
             var startDate = DateTimeOffset.UtcNow;
             DateTimeOffset? endDate = startDate.AddYears(1);
             _guidProviderMock
@@ -84,7 +118,7 @@ namespace RentCRL.Application.Tests.Unit.Contracts
                 .ReturnsAsync(() => contractCreated!);
 
             // Act
-            await _contractService.CreateContractAsync(ownerId, propertyId, tenantId, tenantEmail, rent, deposit, familyAllowanceFundAmount, startDate, endDate, note);
+            await _contractService.CreateContractAsync(ownerId, propertyId, tenantId, tenantEmail, rent, charges, deposit, familyAllowanceFundAmount, startDate, endDate, note);
 
             // Assert
             contractCreated.ShouldNotBeNull();
@@ -94,6 +128,7 @@ namespace RentCRL.Application.Tests.Unit.Contracts
             contractCreated.TenantId.ShouldBe(tenantId);
             contractCreated.TenantEmail.ShouldBe(tenantEmail);
             contractCreated.Rent.ShouldBe(rent);
+            contractCreated.Charges.ShouldBe(charges);
             contractCreated.Deposit.ShouldBe(deposit);
             contractCreated.FamilyAllowanceFundAmount.ShouldBe(familyAllowanceFundAmount);
             contractCreated.StartDate.ShouldBe(startDate);

@@ -150,6 +150,9 @@ namespace RentCRL.Presentation.Properties
             if (result.IsSuccess)
                 return Results.NoContent();
 
+            if (result.Error == PropertyErrors.PropertyHasContracts)
+                return Results.Conflict(new { code = result.Error.Code });
+
             return Results.Problem(statusCode: StatusCodes.Status500InternalServerError);
         }
 

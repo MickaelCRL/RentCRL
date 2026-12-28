@@ -16,5 +16,8 @@ namespace RentCRL.Domain.Contracts
 
         public static readonly Error InvitationEmailMismatch =
             new("InvitationEmailMismatch", "Invitation is not addressed to this email");
+
+        public static readonly Error ContractHasRentPayments =
+            new("ContractHasRentPayments", "Contract has recorded rent payments and cannot be deleted");
     }
 }

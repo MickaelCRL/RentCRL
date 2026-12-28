@@ -158,6 +158,9 @@ namespace RentCRL.Presentation.Contracts
             if (result.IsSuccess)
                 return Results.NoContent();
 
+            if (result.Error == ContractErrors.ContractHasRentPayments)
+                return Results.Conflict(new { code = result.Error.Code });
+
             return Results.Problem(statusCode: StatusCodes.Status500InternalServerError);
         }
 
@@ -211,6 +214,7 @@ namespace RentCRL.Presentation.Contracts
                 contractModel.TenantId,
                 contractModel.TenantEmail,
                 contractModel.Rent,
+                contractModel.Charges,
                 contractModel.Deposit,
                 contractModel.FamilyAllowanceFundAmount,
                 contractModel.StartDate,

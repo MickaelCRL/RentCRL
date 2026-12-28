@@ -29,6 +29,7 @@ namespace RentCRL.Presentation.Tests.Unit.Contracts
                 Math.Abs(_fixture.Create<decimal>()) + 1,
                 Math.Abs(_fixture.Create<decimal>()),
                 Math.Abs(_fixture.Create<decimal>()),
+                Math.Abs(_fixture.Create<decimal>()),
                 startDate,
                 startDate.AddMonths(12),
                 _fixture.Create<string>()
@@ -110,6 +111,16 @@ namespace RentCRL.Presentation.Tests.Unit.Contracts
             };
             var result = _validator.TestValidate(contractModel);
             result.ShouldHaveValidationErrorFor(c => c.EndDate);
+        }
+
+        [Test]
+        public void Validate_NegativeCharges_HasError()
+        {
+            var contractModel = _contractModel with { Charges = -1 };
+
+            var result = _validator.TestValidate(contractModel);
+
+            result.ShouldHaveValidationErrorFor(c => c.Charges);
         }
     }
 }

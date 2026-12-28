@@ -17,6 +17,7 @@ type ContractFormValues = Record<
   | "propertyId"
   | "tenantEmail"
   | "rent"
+  | "charges"
   | "deposit"
   | "familyAllowanceFundAmount"
   | "startDate"
@@ -28,6 +29,7 @@ const initialValues: ContractFormValues = {
   propertyId: "",
   tenantEmail: "",
   rent: "",
+  charges: "",
   deposit: "",
   familyAllowanceFundAmount: "",
   startDate: "",
@@ -42,7 +44,7 @@ const euroAdornment = {
 export default function NewContractForm({ properties }: NewContractFormProps) {
   const [values, setValues] = useState<ContractFormValues>({
     ...initialValues,
-    propertyId: properties.length === 1 ? properties[0].id ?? "" : "",
+    propertyId: properties.length === 1 ? (properties[0].id ?? "") : "",
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { userContext } = useUserContext();
@@ -56,7 +58,9 @@ export default function NewContractForm({ properties }: NewContractFormProps) {
   };
 
   const isEndDateInvalid =
-    !!values.endDate && !!values.startDate && values.endDate <= values.startDate;
+    !!values.endDate &&
+    !!values.startDate &&
+    values.endDate <= values.startDate;
 
   const isValid =
     values.propertyId !== "" &&
@@ -75,15 +79,20 @@ export default function NewContractForm({ properties }: NewContractFormProps) {
         propertyId: values.propertyId,
         tenantEmail: values.tenantEmail.trim(),
         rent: Number(values.rent),
+        charges: Number(values.charges || 0),
         deposit: Number(values.deposit || 0),
-        familyAllowanceFundAmount: Number(values.familyAllowanceFundAmount || 0),
+        familyAllowanceFundAmount: Number(
+          values.familyAllowanceFundAmount || 0,
+        ),
         startDate: values.startDate,
         endDate: values.endDate || undefined,
       };
 
       await createContractAsync(ownerId, contract);
       await mutate(["contracts", ownerId]);
-      notify("Bail créé. Vous pouvez maintenant envoyer l'invitation au locataire.");
+      notify(
+        "Bail créé. Vous pouvez maintenant envoyer l'invitation au locataire.",
+      );
       navigate("/contracts");
     } catch {
       notify("Le bail n'a pas pu être créé.", "error");
@@ -129,12 +138,32 @@ export default function NewContractForm({ properties }: NewContractFormProps) {
       <FormSection title="Montants">
         <FormRow>
           <TextField
-            label="Loyer mensuel"
+            label="Loyer hors charges"
             name="rent"
             type="number"
             value={values.rent}
             onChange={handleChange}
             required
+            slotProps={euroAdornment}
+          />
+          <TextField
+            label="Provision pour charges"
+            name="charges"
+            type="number"
+            value={values.charges}
+            onChange={handleChange}
+            helperText="Montant mensuel, régularisé chaque année."
+            slotProps={euroAdornment}
+          />
+        </FormRow>
+        <FormRow>
+          <TextField
+            label="Aide au logement (CAF)"
+            name="familyAllowanceFundAmount"
+            type="number"
+            value={values.familyAllowanceFundAmount}
+            onChange={handleChange}
+            helperText="Si elle vous est versée directement (tiers payant)."
             slotProps={euroAdornment}
           />
           <TextField
@@ -146,15 +175,6 @@ export default function NewContractForm({ properties }: NewContractFormProps) {
             slotProps={euroAdornment}
           />
         </FormRow>
-        <TextField
-          label="Montant versé par la CAF"
-          name="familyAllowanceFundAmount"
-          type="number"
-          value={values.familyAllowanceFundAmount}
-          onChange={handleChange}
-          slotProps={euroAdornment}
-          sx={{ maxWidth: { sm: "calc(50% - 8px)" } }}
-        />
       </FormSection>
 
       <FormSection title="Durée du bail">

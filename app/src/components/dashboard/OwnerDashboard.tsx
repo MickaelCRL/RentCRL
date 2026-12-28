@@ -23,7 +23,10 @@ function OwnerDashboard() {
 
   const activeContracts = (contracts ?? []).filter((c) => c.tenantId);
   const pendingContracts = (contracts ?? []).filter((c) => !c.tenantId);
-  const monthlyRent = activeContracts.reduce((sum, c) => sum + (c.rent ?? 0), 0);
+  const monthlyRent = activeContracts.reduce(
+    (sum, c) => sum + (c.rent ?? 0) + (c.charges ?? 0),
+    0,
+  );
   const isLoading = isPropertiesLoading || isContractsLoading;
 
   return (
@@ -74,7 +77,7 @@ function OwnerDashboard() {
           isLoading={isLoading}
         />
         <StatCard
-          label="Loyers mensuels (baux actifs)"
+          label="Loyers charges comprises (baux actifs)"
           value={formatCurrency(monthlyRent)}
           icon={<EuroOutlinedIcon />}
           isLoading={isLoading}
@@ -85,7 +88,12 @@ function OwnerDashboard() {
         <Alert
           severity="info"
           action={
-            <Button color="inherit" size="small" component={Link} to="/contracts">
+            <Button
+              color="inherit"
+              size="small"
+              component={Link}
+              to="/contracts"
+            >
               Voir les baux
             </Button>
           }

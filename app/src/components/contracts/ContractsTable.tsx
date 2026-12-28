@@ -59,10 +59,11 @@ export default function ContractsTable({
     },
     {
       id: "rent",
-      header: "Loyer",
+      header: "Loyer CC",
       align: "right",
       width: 120,
-      render: (contract) => formatCurrency(contract.rent),
+      render: (contract) =>
+        formatCurrency((contract.rent ?? 0) + (contract.charges ?? 0)),
     },
     {
       id: "period",

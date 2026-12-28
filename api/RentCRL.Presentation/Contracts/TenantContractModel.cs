@@ -6,6 +6,7 @@ namespace RentCRL.Presentation.Contracts
     (
         Guid ContractId,
         decimal Rent,
+        decimal Charges,
         decimal Deposit,
         decimal FamilyAllowanceFundAmount,
         DateTimeOffset StartDate,

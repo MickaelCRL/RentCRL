@@ -1,6 +1,7 @@
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import { Box, IconButton, Tooltip } from "@mui/material";
+import { AxiosError } from "axios";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useNotification } from "../../contexts/NotificationContext";
@@ -29,8 +30,14 @@ export default function PropertyActions({
       await deletePropertyByIdAsync(userContext.id, property.id);
       notify("Bien supprimé.");
       onDeleted();
-    } catch {
-      notify("Le bien n'a pas pu être supprimé.", "error");
+    } catch (e) {
+      const code = (e as AxiosError<{ code?: string }>).response?.data?.code;
+      notify(
+        code === "PropertyHasContracts"
+          ? "Ce bien a des baux : il ne peut pas être supprimé, afin de conserver l'historique des loyers et des quittances."
+          : "Le bien n'a pas pu être supprimé.",
+        "error",
+      );
     }
   };
 

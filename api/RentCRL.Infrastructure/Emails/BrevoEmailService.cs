@@ -37,7 +37,10 @@ namespace RentCRL.Infrastructure.Emails
                 new BrevoContact(_brevoSettings.SenderEmail, _brevoSettings.SenderName),
                 [new BrevoContact(message.ToEmail, message.ToName)],
                 message.Subject,
-                message.HtmlContent
+                message.HtmlContent,
+                message.Attachments?
+                    .Select(a => new BrevoAttachment(a.Name, Convert.ToBase64String(a.Content)))
+                    .ToArray()
             );
 
             try
@@ -64,11 +67,17 @@ namespace RentCRL.Infrastructure.Emails
             [property: JsonPropertyName("name")] string Name
         );
 
+        private record BrevoAttachment(
+            [property: JsonPropertyName("name")] string Name,
+            [property: JsonPropertyName("content")] string Content
+        );
+
         private record BrevoSendEmailRequest(
             [property: JsonPropertyName("sender")] BrevoContact Sender,
             [property: JsonPropertyName("to")] BrevoContact[] To,
             [property: JsonPropertyName("subject")] string Subject,
-            [property: JsonPropertyName("htmlContent")] string HtmlContent
+            [property: JsonPropertyName("htmlContent")] string HtmlContent,
+            [property: JsonPropertyName("attachment"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] BrevoAttachment[] Attachment
         );
     }
 }

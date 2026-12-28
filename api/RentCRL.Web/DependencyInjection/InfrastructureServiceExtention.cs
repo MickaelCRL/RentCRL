@@ -1,4 +1,6 @@
-﻿using Microsoft.Azure.Cosmos;
+﻿using RentCRL.Domain.RentPayments;
+using RentCRL.Infrastructure.RentPayments;
+using Microsoft.Azure.Cosmos;
 using RentCRL.Domain.Emails;
 using RentCRL.Domain.Base;
 using RentCRL.Domain.Contracts;
@@ -23,11 +25,14 @@ namespace RentCRL.Web.DependencyInjection
 
             services.AddTransient<CosmosDbCreator>();
             services.AddScoped<IGuidProvider, GuidProvider>();
+            services.AddSingleton<IDateTimeProvider, DateTimeProvider>();
             services.AddScoped<IUserRepository, UserRepository>();
             services.AddScoped<IOwnerRepository, OwnerRepository>();
             services.AddScoped<IPropertyRepository, PropertyRepository>();
             services.AddScoped<IContractRepository, ContractRepository>();
             services.AddScoped<ITenantRepository, TenantRepository>();
+            services.AddScoped<IRentPaymentRepository, RentPaymentRepository>();
+            services.AddSingleton<IReceiptGenerator, QuestPdfReceiptGenerator>();
 
             AddEmailService(builder);
         }

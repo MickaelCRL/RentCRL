@@ -1,6 +1,7 @@
 ﻿using RentCRL.Domain.Base;
 using RentCRL.Domain.Contracts;
 using RentCRL.Domain.Properties;
+using RentCRL.Domain.RentPayments;
 using RentCRL.Domain.Results;
 using RentCRL.Domain.Users;
 
@@ -12,23 +13,26 @@ namespace RentCRL.Application.Contracts
         private readonly IContractRepository _contractRepository;
         private readonly IPropertyRepository _propertyRepository;
         private readonly IOwnerRepository _ownerRepository;
+        private readonly IRentPaymentRepository _rentPaymentRepository;
 
         public ContractService(
             IGuidProvider guidProvider,
             IContractRepository contractRepository,
             IPropertyRepository propertyRepository,
-            IOwnerRepository ownerRepository
+            IOwnerRepository ownerRepository,
+            IRentPaymentRepository rentPaymentRepository
         )
         {
             _guidProvider = guidProvider;
             _contractRepository = contractRepository;
             _propertyRepository = propertyRepository;
             _ownerRepository = ownerRepository;
+            _rentPaymentRepository = rentPaymentRepository;
         }
 
-        public async Task<Result<Contract>> CreateContractAsync(Guid ownerId, Guid propertyId, Guid? tenantId, string tenantEmail, decimal rent, decimal deposit, decimal familyAllowanceFundAmount, DateTimeOffset startDate, DateTimeOffset? endDate, string? note)
+        public async Task<Result<Contract>> CreateContractAsync(Guid ownerId, Guid propertyId, Guid? tenantId, string tenantEmail, decimal rent, decimal charges, decimal deposit, decimal familyAllowanceFundAmount, DateTimeOffset startDate, DateTimeOffset? endDate, string? note)
         {
-            var contract = new Contract(_guidProvider.NewGuid(), ownerId, propertyId, tenantId, tenantEmail, rent, deposit, familyAllowanceFundAmount, startDate, endDate, note);
+            var contract = new Contract(_guidProvider.NewGuid(), ownerId, propertyId, tenantId, tenantEmail, rent, charges, deposit, familyAllowanceFundAmount, startDate, endDate, note);
             return await _contractRepository.AddAsync(contract);
         }
 
@@ -44,10 +48,15 @@ namespace RentCRL.Application.Contracts
         public async Task<Result> DeleteContractByIdAsync(Guid contractId)
         {
             var contract = await _contractRepository.GetByIdAsync(contractId);
+            if (contract == null)
+                return Result.Success();
 
-            if (contract != null)
-                await _contractRepository.DeleteAsync(contract.Id);
+            // Recorded rents are the accounting history of the lease: it has to be ended, not deleted
+            var rentPayments = await _rentPaymentRepository.GetByContractIdAsync(contract.Id) ?? [];
+            if (rentPayments.Count > 0)
+                return Result.Failure(ContractErrors.ContractHasRentPayments);
 
+            await _contractRepository.DeleteAsync(contract.Id);
             return Result.Success();
         }
 
@@ -75,6 +84,7 @@ namespace RentCRL.Application.Contracts
                 tenantContracts.Add(new TenantContract(
                     contract.Id,
                     contract.Rent,
+                    contract.Charges,
                     contract.Deposit,
                     contract.FamilyAllowanceFundAmount,
                     contract.StartDate,
