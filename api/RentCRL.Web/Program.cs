@@ -1,3 +1,4 @@
+using RentCRL.Presentation.Rents;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.IdentityModel.Tokens;
@@ -104,5 +105,6 @@ app.MapTenantEndpoint();
 app.MapPropertyEndpoint();
 app.MapContractEndpoint();
 app.MapInvitationEndpoint();
+app.MapRentEndpoint();
 
 app.Run();

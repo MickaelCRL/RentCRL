@@ -12,6 +12,7 @@ namespace RentCRL.Tests.Utils
         private Guid? _tenantId;
         private string _tenantEmail;
         private decimal _rent;
+        private decimal _charges;
         private decimal _deposit;
         private decimal _familyAllowanceFundAmount;
         private DateTimeOffset _startDate;
@@ -26,6 +27,7 @@ namespace RentCRL.Tests.Utils
             _tenantId = _fixture.Create<Guid?>();
             _tenantEmail = _fixture.Create<string>() + "@example.com";
             _rent = Math.Abs(_fixture.Create<decimal>()) + 1;
+            _charges = Math.Abs(_fixture.Create<decimal>());
             _deposit = Math.Abs(_fixture.Create<decimal>());
             _familyAllowanceFundAmount = Math.Abs(_fixture.Create<decimal>());
             _startDate = DateTimeOffset.UtcNow;
@@ -59,6 +61,26 @@ namespace RentCRL.Tests.Utils
             return this;
         }
 
+        public ContractBuilder WithRent(decimal rent, decimal charges)
+        {
+            _rent = rent;
+            _charges = charges;
+            return this;
+        }
+
+        public ContractBuilder WithFamilyAllowanceFundAmount(decimal familyAllowanceFundAmount)
+        {
+            _familyAllowanceFundAmount = familyAllowanceFundAmount;
+            return this;
+        }
+
+        public ContractBuilder WithDates(DateTimeOffset startDate, DateTimeOffset? endDate)
+        {
+            _startDate = startDate;
+            _endDate = endDate;
+            return this;
+        }
+
         public ContractBuilder WithTenantEmail(string tenantEmail)
         {
             _tenantEmail = tenantEmail;
@@ -74,6 +96,7 @@ namespace RentCRL.Tests.Utils
                 _tenantId,
                 _tenantEmail,
                 _rent,
+                _charges,
                 _deposit,
                 _familyAllowanceFundAmount,
                 _startDate,

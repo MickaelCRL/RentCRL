@@ -5,6 +5,7 @@ namespace RentCRL.Application.Contracts
     public record TenantContract(
         Guid ContractId,
         decimal Rent,
+        decimal Charges,
         decimal Deposit,
         decimal FamilyAllowanceFundAmount,
         DateTimeOffset StartDate,

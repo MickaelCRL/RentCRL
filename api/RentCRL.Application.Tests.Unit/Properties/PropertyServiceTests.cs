@@ -3,6 +3,7 @@ using Moq;
 using RentCRL.Application.Properties;
 using RentCRL.Domain;
 using RentCRL.Domain.Base;
+using RentCRL.Domain.Contracts;
 using RentCRL.Domain.Properties;
 using RentCRL.Tests.Utils;
 using Shouldly;
@@ -13,6 +14,7 @@ namespace RentCRL.Application.Tests.Unit.Properties
     {
         private Mock<IGuidProvider> _guidProviderMock;
         private Mock<IPropertyRepository> _propertyRepositoryMock;
+        private Mock<IContractRepository> _contractRepositoryMock;
         private PropertyService _propertyService;
 
         [SetUp]
@@ -20,7 +22,8 @@ namespace RentCRL.Application.Tests.Unit.Properties
         { 
             _guidProviderMock = new Mock<IGuidProvider>();
             _propertyRepositoryMock = new Mock<IPropertyRepository>();
-            _propertyService = new PropertyService(_guidProviderMock.Object, _propertyRepositoryMock.Object);
+            _contractRepositoryMock = new Mock<IContractRepository>();
+            _propertyService = new PropertyService(_guidProviderMock.Object, _propertyRepositoryMock.Object, _contractRepositoryMock.Object);
 
         }
 
@@ -42,6 +45,28 @@ namespace RentCRL.Application.Tests.Unit.Properties
             response.IsSuccess.ShouldBeTrue();
         }
         
+
+        [Test, AutoData]
+        public async Task DeletePropertyByIdAsync_PropertyHasContracts_ReturnPropertyHasContracts(Guid id)
+        {
+            var property = PropertyBuilder.Build()
+                .WithId(id)
+                .Create();
+
+            _propertyRepositoryMock
+               .Setup(r => r.GetByIdAsync(id))
+               .ReturnsAsync(property);
+
+            _contractRepositoryMock
+               .Setup(r => r.GetContractsByPropertyIdAsync(id))
+               .ReturnsAsync([ContractBuilder.Build().Create()]);
+
+            var response = await _propertyService.DeletePropertyByIdAsync(id);
+
+            _propertyRepositoryMock.Verify(r => r.DeleteAsync(It.IsAny<Guid>()), Times.Never);
+            response.IsSuccess.ShouldBeFalse();
+            response.Error.ShouldBe(PropertyErrors.PropertyHasContracts);
+        }
 
         [Test, AutoData]
         public async Task DeletePropertyByIdAsync_PropertyNotExist_ReturnSuccess(Guid id)

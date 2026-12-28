@@ -16,6 +16,7 @@ import Address from "../../model/Address";
 import TenantContract from "../../model/TenantContract";
 import useTenantContracts from "../../services/contracts/useTenantContracts";
 import { formatCurrency, formatDate } from "../../utils/format";
+import TenantReceipts from "../rents/TenantReceipts";
 import EmptyState from "../ui/EmptyState";
 import ErrorState from "../ui/ErrorState";
 import PageHeader from "../ui/PageHeader";
@@ -64,6 +65,7 @@ function TenantDashboard() {
             contract={contract}
           />
         ))}
+        <TenantReceipts />
       </Stack>
     );
   };
@@ -77,7 +79,8 @@ function TenantDashboard() {
 }
 
 function TenantContractSection({ contract }: { contract: TenantContract }) {
-  const remainingRent = contract.rent - contract.familyAllowanceFundAmount;
+  const totalRent = contract.rent + contract.charges;
+  const remainingRent = totalRent - contract.familyAllowanceFundAmount;
 
   return (
     <Box
@@ -106,13 +109,21 @@ function TenantContractSection({ contract }: { contract: TenantContract }) {
           }}
         >
           <Amount label="Reste à charge" value={remainingRent} isHighlighted />
-          <Amount label="Loyer" value={contract.rent} />
+          <Amount label="Loyer charges comprises" value={totalRent} />
           <Amount label="Aide CAF" value={contract.familyAllowanceFundAmount} />
         </Box>
 
         <Divider sx={{ mb: 2 }} />
 
         <Stack spacing={1}>
+          <InfoRow
+            label="Loyer hors charges"
+            value={formatCurrency(contract.rent)}
+          />
+          <InfoRow
+            label="Provision pour charges"
+            value={formatCurrency(contract.charges)}
+          />
           <InfoRow
             label="Début du bail"
             value={formatDate(contract.startDate)}

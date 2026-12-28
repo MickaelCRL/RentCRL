@@ -6,6 +6,7 @@ namespace RentCRL.Domain.Contracts
     {
         Task<List<Contract>> GetContractsByOwnerIdAsync(Guid ownerId);
         Task<List<Contract>> GetContractsByTenantIdAsync(Guid tenantId);
+        Task<List<Contract>> GetContractsByPropertyIdAsync(Guid propertyId);
         Task<Contract> AssignTenantAsync(Guid contractId, Guid tenantId);
     }
 }

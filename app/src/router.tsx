@@ -11,6 +11,7 @@ import SelectRolePage from "./pages/select-role";
 import Dashboard from "./pages/dashboard";
 import EditPropertyPage from "./pages/properties/edit";
 import InvitePage from "./pages/invite";
+import Rents from "./pages/rents";
 
 const router = createBrowserRouter([
   {
@@ -59,6 +60,10 @@ const router = createBrowserRouter([
           {
             path: "/contracts/new",
             element: <NewContractPage />,
+          },
+          {
+            path: "/rents",
+            element: <Rents />,
           },
         ],
       },

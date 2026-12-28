@@ -9,6 +9,7 @@ namespace RentCRL.Presentation.Contracts
             RuleFor(c => c.PropertyId).NotEmpty();
             RuleFor(c => c.TenantEmail).NotEmpty().EmailAddress();
             RuleFor(c => c.Rent).GreaterThan(0);
+            RuleFor(c => c.Charges).GreaterThanOrEqualTo(0);
             RuleFor(c => c.Deposit).GreaterThanOrEqualTo(0);
             RuleFor(c => c.FamilyAllowanceFundAmount).GreaterThanOrEqualTo(0);
             RuleFor(c => c.StartDate).NotEmpty();

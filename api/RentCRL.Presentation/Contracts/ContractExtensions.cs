@@ -11,6 +11,7 @@ namespace RentCRL.Presentation.Contracts
             return new TenantContractModel(
                 tenantContract.ContractId,
                 tenantContract.Rent,
+                tenantContract.Charges,
                 tenantContract.Deposit,
                 tenantContract.FamilyAllowanceFundAmount,
                 tenantContract.StartDate,
@@ -34,6 +35,7 @@ namespace RentCRL.Presentation.Contracts
                 contract.TenantId,
                 contract.TenantEmail,
                 contract.Rent,
+                contract.Charges,
                 contract.Deposit,
                 contract.FamilyAllowanceFundAmount,
                 contract.StartDate,

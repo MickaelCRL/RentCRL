@@ -9,7 +9,10 @@ namespace RentCRL.Domain.Contracts
         public Guid PropertyId { get; private set; }
         public Guid? TenantId { get; private set; }
         public string TenantEmail { get; private set; }
+        // Monthly rent excluding charges
         public decimal Rent { get; private set; }
+        // Monthly advance payment for service charges, adjusted yearly against actual costs
+        public decimal Charges { get; private set; }
         public decimal Deposit { get; private set; }
         public decimal FamilyAllowanceFundAmount { get; private set; }
         public DateTimeOffset StartDate { get; private set; }
@@ -23,6 +26,7 @@ namespace RentCRL.Domain.Contracts
             Guid? tenantId,
             string tenantEmail,
             decimal rent,
+            decimal charges,
             decimal deposit,
             decimal familyAllowanceFundAmount,
             DateTimeOffset startDate,
@@ -30,7 +34,7 @@ namespace RentCRL.Domain.Contracts
             string note
         ) : base(id, nameof(Contract))
         {
-            InitializeProperties(ownerId, propertyId, tenantId, tenantEmail, rent, deposit, familyAllowanceFundAmount, startDate, endDate, note);
+            InitializeProperties(ownerId, propertyId, tenantId, tenantEmail, rent, charges, deposit, familyAllowanceFundAmount, startDate, endDate, note);
         }
 
         [JsonConstructor]
@@ -41,6 +45,7 @@ namespace RentCRL.Domain.Contracts
             Guid? tenantId,
             string tenantEmail,
             decimal rent,
+            decimal charges,
             decimal deposit,
             decimal familyAllowanceFundAmount,
             DateTimeOffset startDate,
@@ -50,7 +55,7 @@ namespace RentCRL.Domain.Contracts
             DateTimeOffset? modified
         ) : base(id, nameof(Contract), created, modified)
         {
-            InitializeProperties(ownerId, propertyId, tenantId, tenantEmail, rent, deposit, familyAllowanceFundAmount, startDate, endDate, note);
+            InitializeProperties(ownerId, propertyId, tenantId, tenantEmail, rent, charges, deposit, familyAllowanceFundAmount, startDate, endDate, note);
         }
 
         private void InitializeProperties(
@@ -59,6 +64,7 @@ namespace RentCRL.Domain.Contracts
             Guid? tenantId,
             string tenantEmail,
             decimal rent,
+            decimal charges,
             decimal deposit,
             decimal familyAllowanceFundAmount,
             DateTimeOffset startDate,
@@ -78,6 +84,9 @@ namespace RentCRL.Domain.Contracts
             if (rent <= 0)
                 throw new ArgumentException("Rent must be greater than zero.", nameof(rent));
 
+            if (charges < 0)
+                throw new ArgumentException("Charges cannot be negative.", nameof(charges));
+
             if (deposit < 0)
                 throw new ArgumentException("Deposit cannot be negative.", nameof(deposit));
 
@@ -95,6 +104,7 @@ namespace RentCRL.Domain.Contracts
             TenantId = tenantId;
             TenantEmail = tenantEmail;
             Rent = rent;
+            Charges = charges;
             Deposit = deposit;
             FamilyAllowanceFundAmount = familyAllowanceFundAmount;
             StartDate = startDate;

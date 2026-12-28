@@ -4,6 +4,7 @@ import Address from "./Address";
 interface TenantContract {
   contractId: string;
   rent: number;
+  charges: number;
   deposit: number;
   familyAllowanceFundAmount: number;
   startDate: string;

@@ -1,4 +1,5 @@
-﻿using RentCRL.Application.Contracts;
+﻿using RentCRL.Application.Rents;
+using RentCRL.Application.Contracts;
 using RentCRL.Application.Invitations;
 using RentCRL.Application.Properties;
 using RentCRL.Application.Users;
@@ -22,6 +23,8 @@ namespace RentCRL.Web.DependencyInjection
             services.AddTransient<IPropertyService, PropertyService>();
             services.AddTransient<IContractService, ContractService>();
             services.AddTransient<IInvitationService, InvitationService>();
+            services.AddTransient<IRentService, RentService>();
+            services.AddTransient<IReceiptService, ReceiptService>();
         }
     }
 }

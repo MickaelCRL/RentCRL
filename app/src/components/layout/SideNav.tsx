@@ -1,6 +1,7 @@
 import DescriptionOutlinedIcon from "@mui/icons-material/DescriptionOutlined";
 import HomeOutlinedIcon from "@mui/icons-material/HomeOutlined";
 import HomeWorkOutlinedIcon from "@mui/icons-material/HomeWorkOutlined";
+import ReceiptLongOutlinedIcon from "@mui/icons-material/ReceiptLongOutlined";
 import {
   List,
   ListItemButton,
@@ -24,6 +25,7 @@ const navItemsByRole: Record<NonNullable<User["entityType"]>, NavItem[]> = {
     { label: "Accueil", path: "/dashboard", icon: <HomeOutlinedIcon /> },
     { label: "Biens", path: "/properties", icon: <HomeWorkOutlinedIcon /> },
     { label: "Baux", path: "/contracts", icon: <DescriptionOutlinedIcon /> },
+    { label: "Loyers", path: "/rents", icon: <ReceiptLongOutlinedIcon /> },
   ],
   Tenant: [
     { label: "Mon logement", path: "/dashboard", icon: <HomeOutlinedIcon /> },

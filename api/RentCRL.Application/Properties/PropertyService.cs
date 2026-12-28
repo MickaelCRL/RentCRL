@@ -1,5 +1,6 @@
 ﻿using RentCRL.Domain;
 using RentCRL.Domain.Base;
+using RentCRL.Domain.Contracts;
 using RentCRL.Domain.Properties;
 using RentCRL.Domain.Results;
 using System;
@@ -13,11 +14,13 @@ namespace RentCRL.Application.Properties
     {
         private readonly IGuidProvider _guidProvider;
         private readonly IPropertyRepository _propertyRepository;
+        private readonly IContractRepository _contractRepository;
         
-        public PropertyService(IGuidProvider guidProvider, IPropertyRepository propertyRepository)
+        public PropertyService(IGuidProvider guidProvider, IPropertyRepository propertyRepository, IContractRepository contractRepository)
         {
             _guidProvider = guidProvider;
             _propertyRepository = propertyRepository;
+            _contractRepository = contractRepository;
         }
 
         public async Task<Result<Property>> CreatePropertyAsync(string name, decimal surface, string status, Address address, Guid ownerId)
@@ -50,10 +53,15 @@ namespace RentCRL.Application.Properties
         public async Task<Result> DeletePropertyByIdAsync(Guid propertyId)
         {
             var property = await _propertyRepository.GetByIdAsync(propertyId);
+            if (property == null)
+                return Result.Success();
 
-            if (property != null)
-                await _propertyRepository.DeleteAsync(property.Id);
+            // Contracts and the receipts built from them refer to the property: it must outlive them
+            var contracts = await _contractRepository.GetContractsByPropertyIdAsync(property.Id) ?? [];
+            if (contracts.Count > 0)
+                return Result.Failure(PropertyErrors.PropertyHasContracts);
 
+            await _propertyRepository.DeleteAsync(property.Id);
             return Result.Success();
         }
 

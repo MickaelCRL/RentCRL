@@ -10,6 +10,7 @@ namespace RentCRL.Presentation.Contracts
         Guid? TenantId,
         string TenantEmail,
         decimal Rent,
+        decimal Charges,
         decimal Deposit,
         decimal FamilyAllowanceFundAmount,
         DateTimeOffset StartDate,

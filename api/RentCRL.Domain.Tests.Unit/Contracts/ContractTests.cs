@@ -8,6 +8,8 @@ namespace RentCRL.Domain.Tests.Unit.Contracts
     [TestFixture]
     public class ContractTests
     {
+        private const decimal Charges = 50m;
+
         #region Constructor
 
         [Test, AutoData]
@@ -32,7 +34,7 @@ namespace RentCRL.Domain.Tests.Unit.Contracts
             var endDate = startDate.AddYears(1);
 
             // Act
-            var contract = new Contract(id, ownerId, propertyId, tenantId, tenantEmail, rent, deposit, familyAllowanceFundAmount, startDate, endDate, note);
+            var contract = new Contract(id, ownerId, propertyId, tenantId, tenantEmail, rent, Charges, deposit, familyAllowanceFundAmount, startDate, endDate, note);
 
             // Assert
             contract.ShouldNotBeNull();
@@ -41,6 +43,7 @@ namespace RentCRL.Domain.Tests.Unit.Contracts
             contract.TenantId.ShouldBe(tenantId);
             contract.TenantEmail.ShouldBe(tenantEmail);
             contract.Rent.ShouldBe(rent);
+            contract.Charges.ShouldBe(Charges);
             contract.Deposit.ShouldBe(deposit);
             contract.FamilyAllowanceFundAmount.ShouldBe(familyAllowanceFundAmount);
             contract.StartDate.ShouldBe(startDate);
@@ -68,7 +71,7 @@ namespace RentCRL.Domain.Tests.Unit.Contracts
 
             var action = () =>
             {
-                var contract = new Contract(id, ownerId, propertyId, tenantId, tenantEmail, rent, deposit, familyAllowanceFundAmount, startDate, endDate, note);
+                var contract = new Contract(id, ownerId, propertyId, tenantId, tenantEmail, rent, Charges, deposit, familyAllowanceFundAmount, startDate, endDate, note);
             };
 
             action.ShouldThrow<ArgumentException>();
@@ -93,7 +96,7 @@ namespace RentCRL.Domain.Tests.Unit.Contracts
 
             var action = () =>
             {
-                var contract = new Contract(id, ownerId, propertyId, tenantId, tenantEmail, rent, deposit, familyAllowanceFundAmount, startDate, endDate, note);
+                var contract = new Contract(id, ownerId, propertyId, tenantId, tenantEmail, rent, Charges, deposit, familyAllowanceFundAmount, startDate, endDate, note);
             };
 
             action.ShouldThrow<ArgumentException>();
@@ -118,7 +121,7 @@ namespace RentCRL.Domain.Tests.Unit.Contracts
 
             var action = () =>
             {
-                var contract = new Contract(id, ownerId, propertyId, tenantId, tenantEmail, rent, deposit, familyAllowanceFundAmount, startDate, endDate, note);
+                var contract = new Contract(id, ownerId, propertyId, tenantId, tenantEmail, rent, Charges, deposit, familyAllowanceFundAmount, startDate, endDate, note);
             };
 
             action.ShouldThrow<ArgumentException>();
@@ -143,7 +146,28 @@ namespace RentCRL.Domain.Tests.Unit.Contracts
 
             var action = () =>
             {
-                var contract = new Contract(id, ownerId, propertyId, tenantId, tenantEmail, rent, deposit, familyAllowanceFundAmount, startDate, endDate, note);
+                var contract = new Contract(id, ownerId, propertyId, tenantId, tenantEmail, rent, Charges, deposit, familyAllowanceFundAmount, startDate, endDate, note);
+            };
+
+            action.ShouldThrow<ArgumentException>();
+        }
+
+        [Test, AutoData]
+        public void Constructor_NegativeCharges_ThrowArgumentException
+        (
+            Guid id,
+            Guid ownerId,
+            Guid propertyId,
+            Guid? tenantId,
+            string tenantEmail,
+            string note
+        )
+        {
+            var startDate = DateTimeOffset.UtcNow;
+
+            var action = () =>
+            {
+                var contract = new Contract(id, ownerId, propertyId, tenantId, tenantEmail, 800m, -1m, 0m, 0m, startDate, null, note);
             };
 
             action.ShouldThrow<ArgumentException>();
@@ -168,7 +192,7 @@ namespace RentCRL.Domain.Tests.Unit.Contracts
 
             var action = () =>
             {
-                var contract = new Contract(id, ownerId, propertyId, tenantId, tenantEmail, rent, deposit, familyAllowanceFundAmount, startDate, endDate, note);
+                var contract = new Contract(id, ownerId, propertyId, tenantId, tenantEmail, rent, Charges, deposit, familyAllowanceFundAmount, startDate, endDate, note);
             };
 
             action.ShouldThrow<ArgumentException>();
@@ -193,7 +217,7 @@ namespace RentCRL.Domain.Tests.Unit.Contracts
 
             var action = () =>
             {
-                var contract = new Contract(id, ownerId, propertyId, tenantId, tenantEmail, Math.Abs(rent) + 1, Math.Abs(deposit), Math.Abs(familyAllowanceFundAmount), startDate, endDate, note);
+                var contract = new Contract(id, ownerId, propertyId, tenantId, tenantEmail, Math.Abs(rent) + 1, Charges, Math.Abs(deposit), Math.Abs(familyAllowanceFundAmount), startDate, endDate, note);
             };
 
             action.ShouldThrow<ArgumentException>();
@@ -218,7 +242,7 @@ namespace RentCRL.Domain.Tests.Unit.Contracts
 
             var action = () =>
             {
-                var contract = new Contract(id, ownerId, propertyId, tenantId, tenantEmail, Math.Abs(rent) + 1, Math.Abs(deposit), Math.Abs(familyAllowanceFundAmount), startDate, endDate, note);
+                var contract = new Contract(id, ownerId, propertyId, tenantId, tenantEmail, Math.Abs(rent) + 1, Charges, Math.Abs(deposit), Math.Abs(familyAllowanceFundAmount), startDate, endDate, note);
             };
 
             action.ShouldThrow<ArgumentException>();
