@@ -1,4 +1,5 @@
-﻿using RentCRL.Domain.Base;
+﻿using RentCRL.Domain.BankTransfers;
+using RentCRL.Domain.Base;
 using RentCRL.Domain.Contracts;
 using RentCRL.Domain.Properties;
 using RentCRL.Domain.RentPayments;
@@ -15,6 +16,7 @@ namespace RentCRL.Application.Rents
         private readonly IRentPaymentRepository _rentPaymentRepository;
         private readonly IPropertyRepository _propertyRepository;
         private readonly ITenantRepository _tenantRepository;
+        private readonly IBankTransferRepository _bankTransferRepository;
 
         public RentService(
             IGuidProvider guidProvider,
@@ -22,7 +24,8 @@ namespace RentCRL.Application.Rents
             IContractRepository contractRepository,
             IRentPaymentRepository rentPaymentRepository,
             IPropertyRepository propertyRepository,
-            ITenantRepository tenantRepository
+            ITenantRepository tenantRepository,
+            IBankTransferRepository bankTransferRepository
         )
         {
             _guidProvider = guidProvider;
@@ -31,6 +34,7 @@ namespace RentCRL.Application.Rents
             _rentPaymentRepository = rentPaymentRepository;
             _propertyRepository = propertyRepository;
             _tenantRepository = tenantRepository;
+            _bankTransferRepository = bankTransferRepository;
         }
 
         public async Task<Result<List<RentLine>>> GetOwnerRentsAsync(Guid ownerId, RentPeriod period)
@@ -52,6 +56,7 @@ namespace RentCRL.Application.Rents
             var tenantIds = activeContracts.Select(c => c.TenantId!.Value).Distinct().ToList();
             var tenants = await _tenantRepository.GetByIdsAsync(tenantIds) ?? [];
 
+            var transfers = await _bankTransferRepository.GetByOwnerIdAsync(ownerId) ?? [];
             var today = FrenchCalendar.Today(_dateTimeProvider);
 
             return activeContracts
@@ -62,8 +67,8 @@ namespace RentCRL.Application.Rents
                     paymentsByContract.TryGetValue(contract.Id, out var payment);
 
                     return payment != null
-                        ? ToRentLine(contract, property, tenant, payment)
-                        : ToRentLine(contract, property, tenant, period, today);
+                        ? ToRentLine(contract, property, tenant, payment, transfers)
+                        : ToRentLine(contract, property, tenant, period, today, transfers);
                 })
                 .OrderBy(line => line.PropertyName)
                 .ToList();
@@ -131,6 +136,11 @@ namespace RentCRL.Application.Rents
             if (rentPayment.OwnerId != ownerId)
                 return Result.Failure(RentPaymentErrors.RentPaymentDoesNotBelongToUser);
 
+            var transfers = await _bankTransferRepository.GetByOwnerIdAsync(ownerId) ?? [];
+            var cancellation = RentPaymentCancellation.Check(rentPayment, transfers);
+            if (!cancellation.IsSuccess)
+                return cancellation;
+
             await _rentPaymentRepository.DeleteAsync(rentPaymentId);
             return Result.Success();
         }
@@ -160,7 +170,7 @@ namespace RentCRL.Application.Rents
                 .ToList();
         }
 
-        private static RentLine ToRentLine(Contract contract, Property property, Tenant tenant, RentPayment payment)
+        private static RentLine ToRentLine(Contract contract, Property property, Tenant tenant, RentPayment payment, List<BankTransfer> transfers)
         {
             return new RentLine(
                 contract.Id,
@@ -177,13 +187,20 @@ namespace RentCRL.Application.Rents
                 payment.FamilyAllowanceFundAmount,
                 RentStatus.Paid,
                 payment.Id,
-                payment.PaidAt
+                payment.PaidAt,
+                ReceiptDeliveredAt: payment.ReceiptDeliveredAt,
+                ReceiptEmailedAt: payment.ReceiptEmailedAt,
+                CanBeCancelled: RentPaymentCancellation.Check(payment, transfers).IsSuccess,
+                IsElectronicReceiptAccepted: contract.ElectronicReceiptAcceptedAt.HasValue
             );
         }
 
-        private static RentLine ToRentLine(Contract contract, Property property, Tenant tenant, RentPeriod period, DateOnly today)
+        private static RentLine ToRentLine(Contract contract, Property property, Tenant tenant, RentPeriod period, DateOnly today, List<BankTransfer> transfers)
         {
             var due = RentCalculator.ComputeDue(contract, period);
+            var tenantAmount = TransferAllocator.GetReceivedAmount(transfers, contract.Id, period, BankTransferSource.Tenant);
+            var housingAid = TransferAllocator.GetReceivedAmount(transfers, contract.Id, period, BankTransferSource.FamilyAllowanceFund);
+            var isWaitingForHousingAid = tenantAmount > 0 && tenantAmount >= due.TenantAmount && housingAid < due.FamilyAllowanceFundAmount;
 
             return new RentLine(
                 contract.Id,
@@ -198,9 +215,11 @@ namespace RentCRL.Application.Rents
                 due.Rent,
                 due.Charges,
                 due.FamilyAllowanceFundAmount,
-                RentCalculator.GetStatus(period, isPaid: false, today),
+                isWaitingForHousingAid ? RentStatus.WaitingForHousingAid : RentCalculator.GetStatus(period, isPaid: false, today),
                 null,
-                null
+                null,
+                tenantAmount,
+                housingAid
             );
         }
 

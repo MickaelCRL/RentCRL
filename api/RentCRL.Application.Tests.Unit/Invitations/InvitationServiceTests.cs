@@ -18,6 +18,7 @@ namespace RentCRL.Application.Tests.Unit.Invitations
         private const string AppBaseUrl = "https://app.rentcrl.test/";
 
         private Mock<IGuidProvider> _guidProviderMock;
+        private Mock<IDateTimeProvider> _dateTimeProviderMock;
         private Mock<IContractRepository> _contractRepositoryMock;
         private Mock<IPropertyRepository> _propertyRepositoryMock;
         private Mock<IOwnerRepository> _ownerRepositoryMock;
@@ -30,6 +31,7 @@ namespace RentCRL.Application.Tests.Unit.Invitations
         public void SetUp()
         {
             _guidProviderMock = new Mock<IGuidProvider>();
+            _dateTimeProviderMock = new Mock<IDateTimeProvider>();
             _contractRepositoryMock = new Mock<IContractRepository>();
             _propertyRepositoryMock = new Mock<IPropertyRepository>();
             _ownerRepositoryMock = new Mock<IOwnerRepository>();
@@ -39,6 +41,7 @@ namespace RentCRL.Application.Tests.Unit.Invitations
 
             _invitationService = new InvitationService(
                 _guidProviderMock.Object,
+                _dateTimeProviderMock.Object,
                 _contractRepositoryMock.Object,
                 _propertyRepositoryMock.Object,
                 _ownerRepositoryMock.Object,
@@ -152,7 +155,7 @@ namespace RentCRL.Application.Tests.Unit.Invitations
 
             response.IsSuccess.ShouldBeTrue();
             response.Value.PropertyName.ShouldBe(property.Name);
-            response.Value.OwnerLastName.ShouldBe(owner.LastName);
+            response.Value.OwnerFullName.ShouldBe(owner.FullName);
             response.Value.IsAccepted.ShouldBeFalse();
             response.Value.RequiresProfile.ShouldBeTrue();
         }
@@ -210,6 +213,21 @@ namespace RentCRL.Application.Tests.Unit.Invitations
             response.IsSuccess.ShouldBeTrue();
             _contractRepositoryMock.Verify(r => r.AssignTenantAsync(contract.Id, tenant.Id), Times.Once);
             _tenantRepositoryMock.Verify(r => r.AddAsync(It.IsAny<Tenant>()), Times.Never);
+        }
+
+        [Test]
+        public async Task AcceptTenantInvitationAsync_PendingContract_StoreAgreementDate()
+        {
+            var now = new DateTimeOffset(2026, 3, 10, 9, 0, 0, TimeSpan.Zero);
+            var tenant = TenantBuilder.Build().Create();
+            var contract = ContractBuilder.Build().WithTenantId(null).WithTenantEmail(tenant.Email).Create();
+            _dateTimeProviderMock.Setup(p => p.UtcNow).Returns(now);
+            _contractRepositoryMock.Setup(r => r.GetByIdAsync(contract.Id)).ReturnsAsync(contract);
+            _tenantRepositoryMock.Setup(r => r.GetByEmailAsync(tenant.Email)).ReturnsAsync(tenant);
+
+            await _invitationService.AcceptTenantInvitationAsync(contract.Id, "auth0", tenant.Email, null, null, null);
+
+            _contractRepositoryMock.Verify(r => r.AcceptElectronicReceiptAsync(contract.Id, now), Times.Once);
         }
 
         [Test, AutoData]

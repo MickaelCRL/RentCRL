@@ -4,6 +4,7 @@ import { formatCurrency, formatDate } from "../../utils/format";
 import { formatOccupancy, isProrated } from "../../utils/rents";
 import DataTable, { DataTableColumn } from "../ui/DataTable";
 import StatusChip, { StatusTone } from "../ui/StatusChip";
+import ReceivedAmounts from "./ReceivedAmounts";
 import RentActions from "./RentActions";
 
 interface RentsTableProps {
@@ -15,8 +16,20 @@ interface RentsTableProps {
 const statusDisplay: Record<RentStatus, { label: string; tone: StatusTone }> = {
   Paid: { label: "Payé", tone: "success" },
   Late: { label: "En retard", tone: "error" },
+  WaitingForHousingAid: { label: "Attente CAF", tone: "info" },
   Pending: { label: "À venir", tone: "neutral" },
 };
+
+function getReceiptLabel(rent: RentLine) {
+  if (rent.receiptEmailedAt)
+    return `Quittance envoyée par email le ${formatDate(rent.receiptEmailedAt)}`;
+  // Downloaded by the tenant from their account
+  if (rent.receiptDeliveredAt)
+    return `Quittance remise le ${formatDate(rent.receiptDeliveredAt)}`;
+  return rent.isElectronicReceiptAccepted
+    ? "Quittance à envoyer"
+    : "Quittance à remettre sur papier";
+}
 
 export default function RentsTable({
   rents,
@@ -70,7 +83,7 @@ export default function RentsTable({
     {
       id: "status",
       header: "Statut",
-      width: 170,
+      width: 230,
       render: (rent) => {
         const { label, tone } = statusDisplay[rent.status];
         return (
@@ -86,6 +99,17 @@ export default function RentsTable({
                 le {formatDate(rent.paidAt)}
               </Typography>
             )}
+            {rent.paidAt && (
+              <Typography
+                variant="caption"
+                color="text.secondary"
+                component="div"
+                sx={{ whiteSpace: "normal" }}
+              >
+                {getReceiptLabel(rent)}
+              </Typography>
+            )}
+            <ReceivedAmounts rent={rent} />
           </Box>
         );
       },

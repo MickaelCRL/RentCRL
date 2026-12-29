@@ -19,6 +19,10 @@ namespace RentCRL.Domain.RentPayments
         public decimal Charges { get; private set; }
         public decimal FamilyAllowanceFundAmount { get; private set; }
         public DateTimeOffset PaidAt { get; private set; }
+        // First time the tenant got the receipt, by email or by downloading it
+        public DateTimeOffset? ReceiptDeliveredAt { get; private set; }
+        // Last time the receipt was emailed to the tenant
+        public DateTimeOffset? ReceiptEmailedAt { get; private set; }
 
         [JsonIgnore]
         public decimal Total => Rent + Charges;
@@ -59,10 +63,14 @@ namespace RentCRL.Domain.RentPayments
             decimal familyAllowanceFundAmount,
             DateTimeOffset paidAt,
             DateTimeOffset? created,
-            DateTimeOffset? modified
+            DateTimeOffset? modified,
+            DateTimeOffset? receiptDeliveredAt = null,
+            DateTimeOffset? receiptEmailedAt = null
         ) : base(id, nameof(RentPayment), created, modified)
         {
             InitializeProperties(contractId, ownerId, tenantId, propertyId, period, occupancyStart, occupancyEnd, rent, charges, familyAllowanceFundAmount, paidAt);
+            ReceiptDeliveredAt = receiptDeliveredAt;
+            ReceiptEmailedAt = receiptEmailedAt;
         }
 
         private void InitializeProperties(

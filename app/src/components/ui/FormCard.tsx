@@ -1,4 +1,10 @@
-import { Box, Button, CircularProgress, Paper, Typography } from "@mui/material";
+import {
+  Box,
+  Button,
+  CircularProgress,
+  Paper,
+  Typography,
+} from "@mui/material";
 import { FormEvent, ReactNode } from "react";
 import { layout } from "../../theme";
 
@@ -73,7 +79,11 @@ interface FormSectionProps {
   children: ReactNode;
 }
 
-export function FormSection({ title, description, children }: FormSectionProps) {
+export function FormSection({
+  title,
+  description,
+  children,
+}: FormSectionProps) {
   return (
     <Box component="section">
       <Typography variant="subtitle1">{title}</Typography>

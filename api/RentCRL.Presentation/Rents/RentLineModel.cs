@@ -18,7 +18,13 @@
         decimal TenantAmount,
         string Status,
         Guid? RentPaymentId,
-        DateTimeOffset? PaidAt
+        DateTimeOffset? PaidAt,
+        decimal ReceivedTenantAmount,
+        decimal ReceivedHousingAid,
+        DateTimeOffset? ReceiptDeliveredAt,
+        DateTimeOffset? ReceiptEmailedAt,
+        bool CanBeCancelled,
+        bool IsElectronicReceiptAccepted
     )
     { }
 }

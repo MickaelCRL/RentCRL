@@ -8,5 +8,7 @@ namespace RentCRL.Domain.RentPayments
         Task<List<RentPayment>> GetByTenantIdAsync(Guid tenantId);
         Task<List<RentPayment>> GetByContractIdAsync(Guid contractId);
         Task<RentPayment> GetByContractIdAndPeriodAsync(Guid contractId, string period);
+        Task<RentPayment> MarkReceiptAsDeliveredAsync(Guid rentPaymentId, DateTimeOffset deliveredAt);
+        Task<RentPayment> MarkReceiptAsEmailedAsync(Guid rentPaymentId, DateTimeOffset emailedAt);
     }
 }

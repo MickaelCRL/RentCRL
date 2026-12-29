@@ -6,6 +6,7 @@ import WarningAmberOutlinedIcon from "@mui/icons-material/WarningAmberOutlined";
 import { Alert, Box, Button, Stack } from "@mui/material";
 import { Link } from "react-router-dom";
 import { useUserContext } from "../../contexts/UserContext";
+import RentLine from "../../model/RentLine";
 import useContracts from "../../services/contracts/useContracts";
 import useProperties from "../../services/properties/useProperties";
 import useOwnerRents from "../../services/rents/useOwnerRents";
@@ -14,6 +15,10 @@ import { formatCurrency, getPeriod } from "../../utils/format";
 import ErrorState from "../ui/ErrorState";
 import PageHeader from "../ui/PageHeader";
 import StatCard from "./StatCard";
+
+function getRentLabel(rent: RentLine) {
+  return `${rent.tenantFirstName} ${rent.tenantLastName} (${rent.propertyName})`;
+}
 
 function OwnerDashboard() {
   const { userContext } = useUserContext();
@@ -52,7 +57,12 @@ function OwnerDashboard() {
   const sumTotals = (lines: typeof rents = []) =>
     lines.reduce((sum, r) => sum + r.total, 0);
   const lateRents = (rents ?? []).filter((r) => r.status === "Late");
-  const receivedAmount = sumTotals(rents?.filter((r) => r.status === "Paid"));
+  const paidRents = (rents ?? []).filter((r) => r.status === "Paid");
+  const deliveredRents = paidRents.filter((r) => r.receiptDeliveredAt);
+  const undeliveredRents = paidRents.filter(
+    (r) => !r.receiptDeliveredAt && r.isElectronicReceiptAccepted,
+  );
+  const receivedAmount = sumTotals(paidRents);
 
   const handleRetry = () => {
     mutateProperties();
@@ -143,6 +153,44 @@ function OwnerDashboard() {
               {lateRents.length === 1
                 ? `Le loyer de ${lateRents[0].tenantFirstName} ${lateRents[0].tenantLastName} (${lateRents[0].propertyName}) est en retard.`
                 : `${lateRents.length} loyers sont en retard ce mois-ci.`}
+            </Alert>
+          )}
+          {undeliveredRents.length > 0 && (
+            <Alert
+              severity="warning"
+              action={
+                <Button
+                  color="inherit"
+                  size="small"
+                  component={Link}
+                  to="/rents"
+                >
+                  Voir les loyers
+                </Button>
+              }
+            >
+              {undeliveredRents.length === 1
+                ? `Loyer reçu de ${getRentLabel(undeliveredRents[0])} : la quittance est à envoyer.`
+                : `${undeliveredRents.length} loyers reçus ce mois-ci : les quittances sont à envoyer.`}
+            </Alert>
+          )}
+          {deliveredRents.length > 0 && (
+            <Alert
+              severity="success"
+              action={
+                <Button
+                  color="inherit"
+                  size="small"
+                  component={Link}
+                  to="/rents"
+                >
+                  Voir les loyers
+                </Button>
+              }
+            >
+              {deliveredRents.length === 1
+                ? `Loyer reçu de ${getRentLabel(deliveredRents[0])} : le locataire a sa quittance.`
+                : `${deliveredRents.length} loyers reçus ce mois-ci : les locataires ont leur quittance.`}
             </Alert>
           )}
           {!isLoading && pendingContracts.length > 0 && (

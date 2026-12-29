@@ -27,11 +27,7 @@ function ProfilePage() {
     }
 
     return (
-      <ProfileForm
-        key={userContext.id}
-        user={userContext}
-        initialAddress={owner?.address}
-      />
+      <ProfileForm key={userContext.id} user={userContext} owner={owner} />
     );
   };
 

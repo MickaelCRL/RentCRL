@@ -11,5 +11,6 @@ namespace RentCRL.Application.Contracts
         Task<Result> DeleteContractByIdAsync(Guid contractId);
         Task<Result<List<Contract>>> GetContractsByOwnerIdAsync(Guid ownerId);
         Task<Result<List<TenantContract>>> GetTenantContractsAsync(Guid tenantId);
+        Task<Result> AcceptTermsAsync(Guid tenantId, Guid contractId);
     }
 }

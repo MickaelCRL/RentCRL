@@ -48,5 +48,38 @@ namespace RentCRL.Presentation.Tests.Unit.Users
 
             result.ShouldHaveValidationErrorFor(m => m.Address);
         }
+
+        [Test]
+        public void Validate_CompanyWithSiren_NoError()
+        {
+            var result = _validator.TestValidate(_model with { CompanyName = "SCI Les Lilas", Siren = "123456789", TradeRegisterCity = "Lyon" });
+
+            result.ShouldNotHaveAnyValidationErrors();
+        }
+
+        [TestCase("")]
+        [TestCase("12345")]
+        public void Validate_CompanyWithInvalidSiren_HasError(string siren)
+        {
+            var result = _validator.TestValidate(_model with { CompanyName = "SCI Les Lilas", Siren = siren });
+
+            result.ShouldHaveValidationErrorFor(m => m.Siren);
+        }
+
+        [Test]
+        public void Validate_CompanyWithoutTradeRegisterCity_HasError()
+        {
+            var result = _validator.TestValidate(_model with { CompanyName = "SCI Les Lilas", Siren = "123456789" });
+
+            result.ShouldHaveValidationErrorFor(o => o.TradeRegisterCity);
+        }
+
+        [Test]
+        public void Validate_SirenWithoutCompanyName_HasError()
+        {
+            var result = _validator.TestValidate(_model with { Siren = "123456789" });
+
+            result.ShouldHaveValidationErrorFor(m => m.CompanyName);
+        }
     }
 }

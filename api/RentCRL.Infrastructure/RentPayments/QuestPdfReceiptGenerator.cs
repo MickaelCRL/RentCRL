@@ -24,6 +24,10 @@ namespace RentCRL.Infrastructure.RentPayments
 
         public byte[] GenerateReceipt(RentReceipt receipt)
         {
+            var signatory = receipt.OwnerRepresentativeName == null
+                ? receipt.OwnerFullName
+                : $"{receipt.OwnerRepresentativeName}, représentant {receipt.OwnerFullName}";
+
             return Document.Create(container =>
             {
                 container.Page(page =>
@@ -52,6 +56,8 @@ namespace RentCRL.Infrastructure.RentPayments
                                 column.Item().Text(receipt.OwnerFullName).SemiBold();
                                 foreach (var line in AddressLines(receipt.OwnerAddress))
                                     column.Item().Text(line);
+                                if (receipt.OwnerSiren != null)
+                                    column.Item().PaddingTop(4).Text(FormatRegistration(receipt.OwnerSiren, receipt.OwnerTradeRegisterCity)).FontSize(9).FontColor(Muted);
                             });
                             row.RelativeItem().Element(PartyBox).Column(column =>
                             {
@@ -89,7 +95,7 @@ namespace RentCRL.Infrastructure.RentPayments
 
                         content.Item().Text(text =>
                         {
-                            text.Span($"Je soussigné(e) {receipt.OwnerFullName}, bailleur du logement désigné ci-dessus, déclare avoir reçu de ");
+                            text.Span($"Je soussigné(e) {signatory}, bailleur du logement désigné ci-dessus, déclare avoir reçu de ");
                             text.Span(receipt.TenantFullName).SemiBold();
                             text.Span($" la somme de {FormatCurrency(receipt.Total)} au titre du loyer et des charges pour la période du ");
                             text.Span($"{FormatDate(receipt.OccupancyStart)} au {FormatDate(receipt.OccupancyEnd)}");
@@ -156,6 +162,13 @@ namespace RentCRL.Infrastructure.RentPayments
                 yield return address.Line2;
 
             yield return $"{address.PostalCode} {address.City}";
+        }
+
+        // "SIREN 123 456 789 – RCS Lyon"
+        private static string FormatRegistration(string siren, string tradeRegisterCity)
+        {
+            var registration = $"SIREN {siren[..3]}\u00A0{siren[3..6]}\u00A0{siren[6..]}";
+            return string.IsNullOrWhiteSpace(tradeRegisterCity) ? registration : $"{registration} – RCS {tradeRegisterCity}";
         }
 
         private static string FormatDate(DateOnly date) => date.ToString("dd/MM/yyyy", French);

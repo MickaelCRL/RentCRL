@@ -13,6 +13,7 @@ import { AxiosError } from "axios";
 import AuthLayout from "../components/layout/AuthLayout";
 import { FormRow, FormSection } from "../components/ui/FormCard";
 import SpinnerLoading from "../components/ui/SpinnerLoading";
+import TermsCheckbox from "../components/ui/TermsCheckbox";
 import { useUserContext } from "../contexts/UserContext";
 import Regexes from "../model/Regexes";
 import { formatCurrency, formatDate } from "../utils/format";
@@ -24,7 +25,8 @@ import {
 } from "../services/invitations/pendingInvitation";
 
 const conflictMessages: Record<string, string> = {
-  TenantAlreadyAssigned: "Ce bail est déjà rattaché à un autre compte locataire.",
+  TenantAlreadyAssigned:
+    "Ce bail est déjà rattaché à un autre compte locataire.",
   EmailAlreadyUsedByOwner:
     "Cette adresse email est déjà utilisée par un compte propriétaire. Demandez à votre propriétaire de vous inviter avec une autre adresse.",
 };
@@ -50,6 +52,7 @@ function InvitePage() {
   const [lastName, setLastName] = useState("");
   const [phoneNumber, setPhoneNumber] = useState("");
   const [phoneNumberError, setPhoneNumberError] = useState("");
+  const [hasAcceptedTerms, setHasAcceptedTerms] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
 
@@ -93,16 +96,14 @@ function InvitePage() {
     setSubmitError("");
 
     try {
-      const tenant = await acceptInvitationAsync(
-        contractId,
-        invitation.requiresProfile
-          ? {
-              firstName: firstName.trim(),
-              lastName: lastName.trim(),
-              phoneNumber,
-            }
-          : {},
-      );
+      const tenant = await acceptInvitationAsync(contractId, {
+        hasAcceptedTerms,
+        ...(invitation.requiresProfile && {
+          firstName: firstName.trim(),
+          lastName: lastName.trim(),
+          phoneNumber,
+        }),
+      });
       clearPendingInvitation();
       setUserContext(tenant);
       navigate("/dashboard");
@@ -169,8 +170,8 @@ function InvitePage() {
         return (
           <>
             <Alert severity="warning" sx={{ mb: 2 }}>
-              Cette invitation est destinée à une autre adresse email. Vous
-              êtes connecté avec <strong>{user?.email}</strong>.
+              Cette invitation est destinée à une autre adresse email. Vous êtes
+              connecté avec <strong>{user?.email}</strong>.
             </Alert>
             <Button variant="outlined" onClick={handleLogout} fullWidth>
               Se déconnecter
@@ -208,11 +209,8 @@ function InvitePage() {
     return (
       <>
         <Typography variant="body1" sx={{ mb: 2 }}>
-          <strong>
-            {invitation.ownerFirstName} {invitation.ownerLastName}
-          </strong>{" "}
-          vous invite à rejoindre le bail du logement{" "}
-          <strong>{invitation.propertyName}</strong>.
+          <strong>{invitation.ownerFullName}</strong> vous invite à rejoindre le
+          bail du logement <strong>{invitation.propertyName}</strong>.
         </Typography>
         <Box
           sx={{
@@ -264,7 +262,11 @@ function InvitePage() {
                 required
               />
             </FormRow>
-            <TextField label="Adresse mail" value={user?.email || ""} disabled />
+            <TextField
+              label="Adresse mail"
+              value={user?.email || ""}
+              disabled
+            />
             <TextField
               label="Téléphone"
               value={phoneNumber}
@@ -275,6 +277,13 @@ function InvitePage() {
             />
           </FormSection>
         )}
+
+        <Box sx={{ mt: 2 }}>
+          <TermsCheckbox
+            isChecked={hasAcceptedTerms}
+            onChange={setHasAcceptedTerms}
+          />
+        </Box>
 
         {submitError && (
           <Alert severity="error" sx={{ mt: 2 }}>
@@ -287,7 +296,9 @@ function InvitePage() {
           size="large"
           onClick={handleAccept}
           disabled={
-            isSubmitting || (invitation.requiresProfile && !isProfileValid)
+            isSubmitting ||
+            !hasAcceptedTerms ||
+            (invitation.requiresProfile && !isProfileValid)
           }
           fullWidth
           sx={{ mt: 3 }}

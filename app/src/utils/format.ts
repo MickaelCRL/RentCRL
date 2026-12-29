@@ -19,6 +19,17 @@ export function formatDate(value?: string | null) {
   return value ? dateFormatter.format(new Date(value)) : "—";
 }
 
+const shortDateFormatter = new Intl.DateTimeFormat("fr-FR", {
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+});
+
+// "29/12/2026": never wraps, for narrow table columns
+export function formatShortDate(value?: string | null) {
+  return value ? shortDateFormatter.format(new Date(value)) : "—";
+}
+
 const periodFormatter = new Intl.DateTimeFormat("fr-FR", {
   month: "long",
   year: "numeric",

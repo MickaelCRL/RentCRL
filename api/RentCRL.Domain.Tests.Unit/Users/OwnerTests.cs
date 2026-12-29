@@ -37,6 +37,30 @@ namespace RentCRL.Domain.Tests.Unit.Users
             owner.Address.ShouldNotBeNull();
         }
 
+        [Test]
+        public void FullName_OwnerIsPerson_ReturnFirstAndLastName()
+        {
+            var owner = OwnerBuilder.Build().Create();
+
+            owner.FullName.ShouldBe($"{owner.FirstName} {owner.LastName}");
+        }
+
+        [Test]
+        public void FullName_OwnerIsCompany_ReturnCompanyName()
+        {
+            var owner = OwnerBuilder.Build().WithCompany("SCI Les Lilas", "123456789").Create();
+
+            owner.FullName.ShouldBe("SCI Les Lilas");
+        }
+
+        [TestCase("SCI Les Lilas", "")]
+        [TestCase("", "123456789")]
+        [TestCase("SCI Les Lilas", "12345")]
+        public void Constructor_InvalidCompany_ThrowsArgumentException(string companyName, string siren)
+        {
+            Should.Throw<ArgumentException>(() => OwnerBuilder.Build().WithCompany(companyName, siren).Create());
+        }
+
         [Test, AutoData]
         public void Constructor_AddressIsNull_ThrowsArgumentNullException
         (

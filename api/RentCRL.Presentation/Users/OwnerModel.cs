@@ -6,6 +6,12 @@ namespace RentCRL.Presentation.Users
     public record OwnerModel : UserModel
     {
         public AddressModel Address { get; init; }
+        public string CompanyName { get; init; }
+        public string Siren { get; init; }
+        public string TradeRegisterCity { get; init; }
+        // Read only: ignored when creating an owner
+        public bool HasPaymentAccount { get; init; }
+        public bool IsLegalIdentityLocked { get; init; }
 
         public OwnerModel(
             Guid Id,
@@ -14,11 +20,21 @@ namespace RentCRL.Presentation.Users
             string LastName,
             string Email,
             string PhoneNumber,
-            AddressModel Address
+            AddressModel Address,
+            string CompanyName = null,
+            string Siren = null,
+            bool HasPaymentAccount = false,
+            bool IsLegalIdentityLocked = false,
+            string TradeRegisterCity = null
         )
         : base(Id, Auth0Id, FirstName, LastName, Email, PhoneNumber, nameof(Owner)) 
         {
             this.Address = Address;
+            this.CompanyName = CompanyName;
+            this.Siren = Siren;
+            this.TradeRegisterCity = TradeRegisterCity;
+            this.HasPaymentAccount = HasPaymentAccount;
+            this.IsLegalIdentityLocked = IsLegalIdentityLocked;
         }
     }
 }

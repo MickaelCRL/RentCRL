@@ -7,7 +7,8 @@
     (
         string FirstName,
         string LastName,
-        string PhoneNumber
+        string PhoneNumber,
+        bool HasAcceptedTerms = false
     )
     { }
 }

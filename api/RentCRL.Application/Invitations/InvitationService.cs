@@ -11,6 +11,7 @@ namespace RentCRL.Application.Invitations
     public class InvitationService : IInvitationService
     {
         private readonly IGuidProvider _guidProvider;
+        private readonly IDateTimeProvider _dateTimeProvider;
         private readonly IContractRepository _contractRepository;
         private readonly IPropertyRepository _propertyRepository;
         private readonly IOwnerRepository _ownerRepository;
@@ -20,6 +21,7 @@ namespace RentCRL.Application.Invitations
 
         public InvitationService(
             IGuidProvider guidProvider,
+            IDateTimeProvider dateTimeProvider,
             IContractRepository contractRepository,
             IPropertyRepository propertyRepository,
             IOwnerRepository ownerRepository,
@@ -29,6 +31,7 @@ namespace RentCRL.Application.Invitations
         )
         {
             _guidProvider = guidProvider;
+            _dateTimeProvider = dateTimeProvider;
             _contractRepository = contractRepository;
             _propertyRepository = propertyRepository;
             _ownerRepository = ownerRepository;
@@ -83,8 +86,7 @@ namespace RentCRL.Application.Invitations
             return new TenantInvitation(
                 contract.Id,
                 property.Name,
-                owner.FirstName,
-                owner.LastName,
+                owner.FullName,
                 contract.TenantEmail,
                 contract.Rent,
                 contract.StartDate,
@@ -135,6 +137,9 @@ namespace RentCRL.Application.Invitations
 
             await _contractRepository.AssignTenantAsync(contract.Id, tenant.Id);
 
+            // The invitation cannot be accepted without the terms, which include electronic receipts
+            await _contractRepository.AcceptElectronicReceiptAsync(contract.Id, _dateTimeProvider.UtcNow);
+
             return tenant;
         }
 
@@ -147,11 +152,11 @@ namespace RentCRL.Application.Invitations
         private EmailMessage BuildInvitationEmail(Contract contract, Property property, Owner owner)
         {
             var invitationLink = $"{_invitationSettings.AppBaseUrl.TrimEnd('/')}/invite?contractId={contract.Id}";
-            var ownerName = WebUtility.HtmlEncode($"{owner.FirstName} {owner.LastName}");
+            var ownerName = WebUtility.HtmlEncode(owner.FullName);
             var propertyName = WebUtility.HtmlEncode(property.Name);
             var link = WebUtility.HtmlEncode(invitationLink);
 
-            var subject = $"{owner.FirstName} {owner.LastName} vous invite à rejoindre RentCRL";
+            var subject = $"{owner.FullName} vous invite à rejoindre RentCRL";
 
             var htmlContent = $"""
                 <div style="font-family:Segoe UI,Roboto,Arial,sans-serif;max-width:560px;margin:0 auto;color:#201F1E">

@@ -27,6 +27,8 @@ const conflictMessages: Record<string, string> = {
   EndDateBeforeStartDate: "La fin du bail doit être après le début.",
   ContractHasRentPaymentsAfterEndDate:
     "Un loyer déjà marqué payé couvre des jours après cette date. Annulez ce paiement dans Loyers, puis réessayez : le montant sera recalculé au prorata.",
+  ContractHasBankTransfers:
+    "Ce bail a déjà reçu des virements : il ne peut pas être supprimé. Mettez-y fin pour conserver l'historique.",
   ContractHasRentPayments:
     "Ce bail a des loyers encaissés : il ne peut pas être supprimé. Mettez-y fin pour conserver l'historique et les quittances.",
 };

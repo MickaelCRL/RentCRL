@@ -14,7 +14,11 @@ import { useNotification } from "../../contexts/NotificationContext";
 import { useUserContext } from "../../contexts/UserContext";
 import Contract from "../../model/Contract";
 import { updateContractAsync } from "../../services/contracts/contractServices";
-import { getContractErrorMessage, getDay } from "../../utils/contracts";
+import {
+  getContractErrorMessage,
+  getDay,
+  hasEnded,
+} from "../../utils/contracts";
 import { formatDate, toDateInputValue } from "../../utils/format";
 
 interface EndContractDialogProps {
@@ -51,7 +55,11 @@ function EndContractDialog({
         ...contract,
         endDate,
       });
-      notify(`Fin du bail fixée au ${formatDate(endDate)}.`);
+      notify(
+        hasEnded({ endDate })
+          ? `Le bail est terminé depuis le ${formatDate(endDate)}.`
+          : `Le bail reste actif jusqu'au ${formatDate(endDate)} inclus, puis passera en « Terminé ».`,
+      );
       onEnded();
       onClose();
     } catch (e) {
@@ -77,7 +85,8 @@ function EndContractDialog({
       <DialogContent>
         <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
           Le dernier loyer sera calculé au prorata des jours occupés. Le
-          locataire garde l'accès à ses quittances.
+          locataire garde l'accès à ses quittances. Si un mois déjà quittancé va
+          au-delà de cette date, remboursez-lui les jours payés en trop.
         </Typography>
         <TextField
           label="Dernier jour du bail"

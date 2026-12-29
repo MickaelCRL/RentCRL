@@ -97,6 +97,17 @@ namespace RentCRL.Infrastructure.Tests.Integration.Contracts
         }
 
         [Test]
+        public async Task AcceptElectronicReceiptAsync_ContractExists_StoresDate()
+        {
+            var contract = ContractBuilder.Build().Create();
+            var acceptedAt = new DateTimeOffset(2026, 3, 10, 9, 0, 0, TimeSpan.Zero);
+            await _cosmosDbTestEnvironment.GetEntitiesContainer().CreateItemAsync(contract);
+
+            await _contractRepository.AcceptElectronicReceiptAsync(contract.Id, acceptedAt);
+            (await _contractRepository.GetByIdAsync(contract.Id)).ElectronicReceiptAcceptedAt.ShouldBe(acceptedAt);
+        }
+
+        [Test]
         public async Task UpdateContractAsync_EndDateIsNull_RemovesEndDate()
         {
             var contract = ContractBuilder.Build().Create();

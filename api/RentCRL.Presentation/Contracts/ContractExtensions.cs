@@ -1,6 +1,7 @@
 ﻿using RentCRL.Application.Contracts;
 using RentCRL.Domain.Contracts;
 using RentCRL.Presentation.Addresses;
+using RentCRL.Presentation.PaymentAccounts;
 
 namespace RentCRL.Presentation.Contracts
 {
@@ -18,11 +19,12 @@ namespace RentCRL.Presentation.Contracts
                 tenantContract.EndDate,
                 tenantContract.PropertyName,
                 tenantContract.PropertyAddress.ToModel(),
-                tenantContract.OwnerFirstName,
-                tenantContract.OwnerLastName,
+                tenantContract.OwnerFullName,
                 tenantContract.OwnerEmail,
                 tenantContract.OwnerPhoneNumber,
-                tenantContract.OwnerAddress.ToModel()
+                tenantContract.OwnerAddress.ToModel(),
+                tenantContract.VirtualIban?.ToModel(),
+                tenantContract.ElectronicReceiptAcceptedAt
             );
         }
 

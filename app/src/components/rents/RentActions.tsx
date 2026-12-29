@@ -3,6 +3,7 @@ import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
 import ForwardToInboxOutlinedIcon from "@mui/icons-material/ForwardToInboxOutlined";
 import UndoOutlinedIcon from "@mui/icons-material/UndoOutlined";
 import { Box, CircularProgress, IconButton, Tooltip } from "@mui/material";
+import { AxiosError } from "axios";
 import { ReactElement, useState } from "react";
 import { useNotification } from "../../contexts/NotificationContext";
 import { useUserContext } from "../../contexts/UserContext";
@@ -12,7 +13,7 @@ import {
   downloadOwnerReceiptAsync,
   sendReceiptAsync,
 } from "../../services/rents/rentServices";
-import { formatPeriod } from "../../utils/format";
+import { formatDate, formatPeriod } from "../../utils/format";
 import ConfirmDialog from "../ui/ConfirmDialog";
 import RecordPaymentDialog from "./RecordPaymentDialog";
 
@@ -28,11 +29,21 @@ export default function RentActions({ rent, onMutate }: RentActionsProps) {
   const { notify } = useNotification();
   const [isRecordOpen, setIsRecordOpen] = useState(false);
   const [isCancelOpen, setIsCancelOpen] = useState(false);
+  const [isResendOpen, setIsResendOpen] = useState(false);
   const [pendingAction, setPendingAction] = useState<PendingAction>();
 
   const ownerId = userContext?.id;
   const rentPaymentId = rent.rentPaymentId;
   const tenantName = `${rent.tenantFirstName} ${rent.tenantLastName}`.trim();
+
+  const getSendLabel = () => {
+    if (!rent.isElectronicReceiptAccepted)
+      return "Le locataire n'a pas encore accepté les conditions d'utilisation : téléchargez la quittance et remettez-la sur papier";
+    return rent.receiptEmailedAt
+      ? "Renvoyer la quittance par email"
+      : "Envoyer la quittance par email";
+  };
+  const sendLabel = getSendLabel();
 
   const run = async (
     action: PendingAction,
@@ -66,6 +77,7 @@ export default function RentActions({ rent, onMutate }: RentActionsProps) {
       async () => {
         await sendReceiptAsync(ownerId, rentPaymentId);
         notify(`Quittance envoyée à ${tenantName || "votre locataire"}.`);
+        onMutate();
       },
       "La quittance n'a pas pu être envoyée. Réessayez plus tard.",
     );
@@ -75,10 +87,16 @@ export default function RentActions({ rent, onMutate }: RentActionsProps) {
     try {
       await deleteRentPaymentAsync(ownerId, rentPaymentId);
       notify("Paiement annulé.");
-      onMutate();
-    } catch {
-      notify("Le paiement n'a pas pu être annulé.", "error");
+    } catch (error) {
+      const isFinal = (error as AxiosError).response?.status === 409;
+      notify(
+        isFinal
+          ? "Ce paiement est définitif : le locataire a déjà sa quittance, ou l'argent est arrivé par virement."
+          : "Le paiement n'a pas pu être annulé.",
+        "error",
+      );
     }
+    onMutate();
   };
 
   if (!rentPaymentId) {
@@ -111,23 +129,37 @@ export default function RentActions({ rent, onMutate }: RentActionsProps) {
         disabled={!!pendingAction}
       />
       <ActionButton
-        title="Envoyer la quittance par email"
+        title={sendLabel}
         icon={<ForwardToInboxOutlinedIcon fontSize="small" />}
-        onClick={handleSend}
+        onClick={() =>
+          rent.receiptEmailedAt ? setIsResendOpen(true) : handleSend()
+        }
         isLoading={pendingAction === "send"}
-        disabled={!!pendingAction}
+        disabled={!!pendingAction || !rent.isElectronicReceiptAccepted}
       />
-      <ActionButton
-        title="Annuler le paiement"
-        icon={<UndoOutlinedIcon fontSize="small" />}
-        onClick={() => setIsCancelOpen(true)}
-        disabled={!!pendingAction}
-      />
+      {rent.canBeCancelled && (
+        <ActionButton
+          title="Annuler le paiement"
+          icon={<UndoOutlinedIcon fontSize="small" />}
+          onClick={() => setIsCancelOpen(true)}
+          disabled={!!pendingAction}
+        />
+      )}
 
+      <ConfirmDialog
+        open={isResendOpen}
+        title="Renvoyer la quittance ?"
+        message={`${tenantName || "Votre locataire"} a déjà reçu la quittance de ${formatPeriod(rent.period)} par email le ${formatDate(rent.receiptEmailedAt ?? "")}.`}
+        confirmLabel="Renvoyer"
+        onClose={() => setIsResendOpen(false)}
+        onConfirm={async () => {
+          await handleSend();
+        }}
+      />
       <ConfirmDialog
         open={isCancelOpen}
         title="Annuler ce paiement ?"
-        message={`Le loyer de ${formatPeriod(rent.period)} repassera en attente. Une quittance déjà envoyée au locataire reste valable de son côté.`}
+        message={`Le loyer de ${formatPeriod(rent.period)} repassera en attente. À utiliser pour corriger une erreur de saisie : une fois la quittance remise au locataire, le paiement est définitif.`}
         confirmLabel="Annuler le paiement"
         isDestructive
         onClose={() => setIsCancelOpen(false)}

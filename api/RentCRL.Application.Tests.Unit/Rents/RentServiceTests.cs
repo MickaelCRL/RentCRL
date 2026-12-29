@@ -1,5 +1,6 @@
 ﻿using Moq;
 using RentCRL.Application.Rents;
+using RentCRL.Domain.BankTransfers;
 using RentCRL.Domain.Base;
 using RentCRL.Domain.Contracts;
 using RentCRL.Domain.Properties;
@@ -21,6 +22,7 @@ namespace RentCRL.Application.Tests.Unit.Rents
         private Mock<IRentPaymentRepository> _rentPaymentRepositoryMock;
         private Mock<IPropertyRepository> _propertyRepositoryMock;
         private Mock<ITenantRepository> _tenantRepositoryMock;
+        private Mock<IBankTransferRepository> _bankTransferRepositoryMock;
         private RentService _rentService;
 
         [SetUp]
@@ -32,6 +34,7 @@ namespace RentCRL.Application.Tests.Unit.Rents
             _rentPaymentRepositoryMock = new Mock<IRentPaymentRepository>();
             _propertyRepositoryMock = new Mock<IPropertyRepository>();
             _tenantRepositoryMock = new Mock<ITenantRepository>();
+            _bankTransferRepositoryMock = new Mock<IBankTransferRepository>();
 
             _dateTimeProviderMock.Setup(p => p.UtcNow).Returns(Now);
             _guidProviderMock.Setup(p => p.NewGuid()).Returns(Guid.NewGuid);
@@ -45,7 +48,8 @@ namespace RentCRL.Application.Tests.Unit.Rents
                 _contractRepositoryMock.Object,
                 _rentPaymentRepositoryMock.Object,
                 _propertyRepositoryMock.Object,
-                _tenantRepositoryMock.Object
+                _tenantRepositoryMock.Object,
+                _bankTransferRepositoryMock.Object
             );
         }
 
@@ -56,6 +60,26 @@ namespace RentCRL.Application.Tests.Unit.Rents
             .WithFamilyAllowanceFundAmount(200m)
             .WithDates(new DateTimeOffset(2025, 1, 1, 0, 0, 0, TimeSpan.Zero), null)
             .Create();
+
+        [TestCase(BankTransferSource.Tenant, 300, RentStatus.Late)]
+        [TestCase(BankTransferSource.Tenant, 650, RentStatus.WaitingForHousingAid)]
+        [TestCase(BankTransferSource.FamilyAllowanceFund, 200, RentStatus.Late)]
+        public async Task GetOwnerRentsAsync_TransferReceived_ReturnAmountOfEachPayer(BankTransferSource source, int amount, RentStatus expectedStatus)
+        {
+            var ownerId = Guid.NewGuid();
+            var contract = ActiveContract(ownerId);
+            _contractRepositoryMock.Setup(r => r.GetContractsByOwnerIdAsync(ownerId)).ReturnsAsync([contract]);
+            _bankTransferRepositoryMock
+                .Setup(r => r.GetByOwnerIdAsync(ownerId))
+                .ReturnsAsync([new BankTransfer(ownerId, contract.Id, source, "ccsbtxn_1", amount, null, null, null, Now, [new TransferAllocation(contract.Id, "2026-03", amount)])]);
+
+            var response = await _rentService.GetOwnerRentsAsync(ownerId, March);
+
+            var line = response.Value.ShouldHaveSingleItem();
+            line.ReceivedTenantAmount.ShouldBe(source == BankTransferSource.Tenant ? amount : 0);
+            line.ReceivedHousingAid.ShouldBe(source == BankTransferSource.FamilyAllowanceFund ? amount : 0);
+            line.Status.ShouldBe(expectedStatus);
+        }
 
         #region RecordRentPaymentAsync
 
@@ -260,6 +284,36 @@ namespace RentCRL.Application.Tests.Unit.Rents
 
             response.IsSuccess.ShouldBeTrue();
             _rentPaymentRepositoryMock.Verify(r => r.DeleteAsync(payment.Id), Times.Once);
+        }
+
+        [TestCase(true, 0, "ReceiptAlreadyDelivered")]
+        [TestCase(false, 850, "RentPaidByBankTransfer")]
+        [TestCase(false, 300, null)]
+        public async Task DeleteRentPaymentAsync_FinalPayment_ReturnFailure(bool isReceiptDelivered, int transferred, string? expectedError)
+        {
+            var ownerId = Guid.NewGuid();
+            var contract = ActiveContract(ownerId);
+            var payment = new RentPayment(
+                Guid.NewGuid(), contract.Id, ownerId, contract.TenantId!.Value, contract.PropertyId, "2026-03",
+                new DateTimeOffset(2026, 3, 1, 0, 0, 0, TimeSpan.Zero), new DateTimeOffset(2026, 3, 31, 0, 0, 0, TimeSpan.Zero),
+                800m, 50m, 0m, Now, null, null, isReceiptDelivered ? Now : null
+            );
+            _contractRepositoryMock.Setup(r => r.GetContractsByOwnerIdAsync(ownerId)).ReturnsAsync([contract]);
+            _rentPaymentRepositoryMock.Setup(r => r.GetByIdAsync(payment.Id)).ReturnsAsync(payment);
+            _rentPaymentRepositoryMock.Setup(r => r.GetByOwnerIdAndPeriodAsync(ownerId, "2026-03")).ReturnsAsync([payment]);
+            if (transferred > 0)
+                _bankTransferRepositoryMock
+                    .Setup(r => r.GetByOwnerIdAsync(ownerId))
+                    .ReturnsAsync([new BankTransfer(ownerId, contract.Id, BankTransferSource.Tenant, "ccsbtxn_1", transferred, null, null, null, Now, [new TransferAllocation(contract.Id, "2026-03", transferred)])]);
+
+            var line = (await _rentService.GetOwnerRentsAsync(ownerId, March)).Value.ShouldHaveSingleItem();
+            var response = await _rentService.DeleteRentPaymentAsync(ownerId, payment.Id);
+
+            line.CanBeCancelled.ShouldBe(expectedError == null);
+            response.IsSuccess.ShouldBe(expectedError == null);
+            if (expectedError != null)
+                response.Error.Code.ShouldBe(expectedError);
+            _rentPaymentRepositoryMock.Verify(r => r.DeleteAsync(payment.Id), expectedError == null ? Times.Once() : Times.Never());
         }
 
         #endregion

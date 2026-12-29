@@ -9,8 +9,7 @@ namespace RentCRL.Presentation.Invitations
             return new InvitationModel(
                 invitation.ContractId,
                 invitation.PropertyName,
-                invitation.OwnerFirstName,
-                invitation.OwnerLastName,
+                invitation.OwnerFullName,
                 invitation.TenantEmail,
                 invitation.Rent,
                 invitation.StartDate,

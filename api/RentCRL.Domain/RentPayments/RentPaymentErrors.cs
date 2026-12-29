@@ -24,5 +24,14 @@ namespace RentCRL.Domain.RentPayments
 
         public static readonly Error PaidAtInFuture =
             new("PaidAtInFuture", "Payment date cannot be in the future.");
+
+        public static readonly Error ReceiptAlreadyDelivered =
+            new("ReceiptAlreadyDelivered", "The tenant already has the receipt of this payment.");
+
+        public static readonly Error ElectronicReceiptNotAccepted =
+            new("ElectronicReceiptNotAccepted", "The tenant has not agreed to receive receipts by email.");
+
+        public static readonly Error RentPaidByBankTransfer =
+            new("RentPaidByBankTransfer", "This rent was received by bank transfer.");
     }
 }

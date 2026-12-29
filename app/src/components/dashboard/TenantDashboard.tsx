@@ -17,6 +17,8 @@ import useTenantContracts from "../../services/contracts/useTenantContracts";
 import { formatAddress } from "../../utils/address";
 import { hasEnded } from "../../utils/contracts";
 import { formatCurrency, formatDate } from "../../utils/format";
+import IbanValue from "../payments/IbanValue";
+import AcceptTermsCard from "./AcceptTermsCard";
 import TenantReceipts from "../rents/TenantReceipts";
 import EmptyState from "../ui/EmptyState";
 import ErrorState from "../ui/ErrorState";
@@ -46,6 +48,15 @@ function TenantDashboard() {
           title="Aucun bail rattaché à votre compte"
           description="Ouvrez le lien d'invitation reçu par email de la part de votre propriétaire pour accéder à votre bail."
         />
+      );
+    }
+
+    const contractsToAccept = contracts.filter(
+      (c) => !c.electronicReceiptAcceptedAt,
+    );
+    if (contractsToAccept.length > 0) {
+      return (
+        <AcceptTermsCard contracts={contractsToAccept} onAccepted={mutate} />
       );
     }
 
@@ -141,6 +152,26 @@ function TenantContractSection({ contract }: { contract: TenantContract }) {
             value={formatCurrency(contract.deposit)}
           />
         </Stack>
+
+        {contract.virtualIban && !hasEnded(contract) && (
+          <>
+            <Divider sx={{ my: 2 }} />
+            <Typography variant="subtitle1">Payer mon loyer</Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+              Faites votre virement mensuel sur cet IBAN, réservé à votre bail.
+              Votre quittance vous est envoyée dès que le loyer est réglé.
+            </Typography>
+            <IbanValue iban={contract.virtualIban.iban} />
+            <Typography
+              variant="caption"
+              color="text.secondary"
+              component="div"
+            >
+              BIC {contract.virtualIban.bic} · Titulaire{" "}
+              {contract.virtualIban.accountHolderName}
+            </Typography>
+          </>
+        )}
       </Paper>
 
       <Paper sx={{ p: { xs: 2, sm: 3 } }}>
@@ -148,7 +179,7 @@ function TenantContractSection({ contract }: { contract: TenantContract }) {
           Mon propriétaire
         </Typography>
         <Typography variant="h6" gutterBottom>
-          {contract.ownerFirstName} {contract.ownerLastName}
+          {contract.ownerFullName}
         </Typography>
 
         <Stack spacing={1.5}>

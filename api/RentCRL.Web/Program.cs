@@ -2,8 +2,10 @@ using RentCRL.Presentation.Rents;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.IdentityModel.Tokens;
+using RentCRL.Presentation.BankTransfers;
 using RentCRL.Presentation.Contracts;
 using RentCRL.Presentation.Invitations;
+using RentCRL.Presentation.PaymentAccounts;
 using RentCRL.Presentation.Properties;
 using RentCRL.Presentation.Users;
 using RentCRL.Web;
@@ -106,5 +108,7 @@ app.MapPropertyEndpoint();
 app.MapContractEndpoint();
 app.MapInvitationEndpoint();
 app.MapRentEndpoint();
+app.MapPaymentAccountEndpoint();
+app.MapBankTransferEndpoint();
 
 app.Run();

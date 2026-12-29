@@ -35,6 +35,9 @@ export default function ContractActions({
   const isEnded = hasEnded(contract);
   const canInvite = !contract.tenantId && !isEnded;
   const canEnd = !!contract.tenantId && !isEnded;
+  const endActionLabel = contract.endDate
+    ? "Changer la date de fin du bail"
+    : "Mettre fin au bail";
 
   const handleInvite = async () => {
     if (!userContext?.id || !contract.id) return;
@@ -104,11 +107,11 @@ export default function ContractActions({
         </IconButton>
       </Tooltip>
       {canEnd && (
-        <Tooltip title="Mettre fin au bail">
+        <Tooltip title={endActionLabel}>
           <IconButton
             size="small"
             onClick={() => setIsEndDialogOpen(true)}
-            aria-label="Mettre fin au bail"
+            aria-label={endActionLabel}
           >
             <EventBusyOutlinedIcon fontSize="small" />
           </IconButton>

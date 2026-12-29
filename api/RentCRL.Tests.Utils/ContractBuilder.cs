@@ -1,5 +1,6 @@
 ﻿using AutoFixture;
 using RentCRL.Domain.Contracts;
+using RentCRL.Domain.PaymentAccounts;
 
 namespace RentCRL.Tests.Utils
 {
@@ -18,6 +19,8 @@ namespace RentCRL.Tests.Utils
         private DateTimeOffset _startDate;
         private DateTimeOffset? _endDate;
         private string _note;
+        private VirtualIban _virtualIban;
+        private DateTimeOffset? _electronicReceiptAcceptedAt;
 
         public ContractBuilder()
         {
@@ -87,6 +90,18 @@ namespace RentCRL.Tests.Utils
             return this;
         }
 
+        public ContractBuilder WithVirtualIban(string customerId, DateTimeOffset createdAt)
+        {
+            _virtualIban = new VirtualIban(customerId, "FR7630001007941234567890185", "TESTFRPP", "SCI Les Lilas", createdAt);
+            return this;
+        }
+
+        public ContractBuilder WithElectronicReceiptAcceptedAt(DateTimeOffset? acceptedAt)
+        {
+            _electronicReceiptAcceptedAt = acceptedAt;
+            return this;
+        }
+
         public Contract Create()
         {
             return new Contract(
@@ -101,7 +116,11 @@ namespace RentCRL.Tests.Utils
                 _familyAllowanceFundAmount,
                 _startDate,
                 _endDate,
-                _note
+                _note,
+                DateTimeOffset.UtcNow,
+                null,
+                _virtualIban,
+                _electronicReceiptAcceptedAt
             );
         }
     }

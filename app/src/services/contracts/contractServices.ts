@@ -66,3 +66,7 @@ export async function getTenantContractsAsync(
   );
   return response.data;
 }
+
+export async function acceptTermsAsync(tenantId: string, contractId: string) {
+  await api.post(`/tenants/${tenantId}/contracts/${contractId}/accept-terms`);
+}

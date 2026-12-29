@@ -1,8 +1,7 @@
 interface Invitation {
   contractId: string;
   propertyName: string;
-  ownerFirstName: string;
-  ownerLastName: string;
+  ownerFullName: string;
   tenantEmail: string;
   rent: number;
   startDate: string;
@@ -14,6 +13,7 @@ export interface AcceptInvitationRequest {
   firstName?: string;
   lastName?: string;
   phoneNumber?: string;
+  hasAcceptedTerms: boolean;
 }
 
 export default Invitation;

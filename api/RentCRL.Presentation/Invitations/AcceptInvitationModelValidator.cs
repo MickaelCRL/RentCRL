@@ -7,6 +7,7 @@ namespace RentCRL.Presentation.Invitations
     {
         public AcceptInvitationModelValidator()
         {
+            RuleFor(m => m.HasAcceptedTerms).Equal(true);
             RuleFor(m => m.FirstName).MaximumLength(100);
             RuleFor(m => m.LastName).MaximumLength(100);
             RuleFor(m => m.PhoneNumber)
