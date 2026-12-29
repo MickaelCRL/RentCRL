@@ -69,7 +69,10 @@ namespace RentCRL.Presentation.Users
                 ownerModel.FirstName,
                 ownerModel.LastName,
                 ownerModel.PhoneNumber,
-                ownerModel.Address.ToAddress()
+                ownerModel.Address.ToAddress(),
+                ownerModel.CompanyName,
+                ownerModel.Siren,
+                ownerModel.TradeRegisterCity
             );
 
             if (result.IsSuccess)
@@ -77,6 +80,9 @@ namespace RentCRL.Presentation.Users
 
             if (result.Error == UserErrors.CouldNotFindUserWithId)
                 return Results.NotFound();
+
+            if (result.Error == UserErrors.LegalIdentityLocked)
+                return Results.Conflict(new { code = result.Error.Code });
 
             return Results.Problem(statusCode: StatusCodes.Status500InternalServerError);
         }
@@ -101,7 +107,10 @@ namespace RentCRL.Presentation.Users
                 ownerModel.LastName,
                 ownerModel.Email,
                 ownerModel.PhoneNumber,
-                domainAddress
+                domainAddress,
+                ownerModel.CompanyName,
+                ownerModel.Siren,
+                ownerModel.TradeRegisterCity
             );
 
             if (result.IsSuccess)

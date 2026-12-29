@@ -13,7 +13,12 @@
         decimal Charges,
         decimal FamilyAllowanceFundAmount,
         DateOnly PaidAt,
-        DateOnly IssuedAt
+        DateOnly IssuedAt,
+        // Person signing for the landlord when it is a company
+        string OwnerRepresentativeName = null,
+        // Registration of the landlord, required on its receipts when it is a company (article R123-237 of the French commercial code)
+        string OwnerSiren = null,
+        string OwnerTradeRegisterCity = null
     )
     {
         public decimal Total => Rent + Charges;

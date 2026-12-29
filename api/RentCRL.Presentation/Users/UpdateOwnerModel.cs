@@ -8,7 +8,10 @@ namespace RentCRL.Presentation.Users
         string FirstName,
         string LastName,
         string PhoneNumber,
-        AddressModel Address
+        AddressModel Address,
+        string CompanyName = null,
+        string Siren = null,
+        string TradeRegisterCity = null
     )
     { }
 }

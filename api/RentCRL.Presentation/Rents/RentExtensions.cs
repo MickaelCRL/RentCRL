@@ -24,7 +24,13 @@ namespace RentCRL.Presentation.Rents
                 line.TenantAmount,
                 line.Status.ToString(),
                 line.RentPaymentId,
-                line.PaidAt
+                line.PaidAt,
+                line.ReceivedTenantAmount,
+                line.ReceivedHousingAid,
+                line.ReceiptDeliveredAt,
+                line.ReceiptEmailedAt,
+                line.CanBeCancelled,
+                line.IsElectronicReceiptAccepted
             );
         }
 

@@ -14,6 +14,9 @@ namespace RentCRL.Presentation.Users
             RuleFor(o => o.Email).NotEmpty().Matches(Regexes.Email);
             RuleFor(o => o.PhoneNumber).NotEmpty().Matches(Regexes.PhoneNumber);
             RuleFor(o => o.Address).NotNull().SetValidator(new AddressModelValidator());
+            RuleFor(o => o.CompanyName).NotEmpty().When(o => !string.IsNullOrWhiteSpace(o.Siren));
+            RuleFor(o => o.Siren).NotEmpty().Matches(Regexes.Siren).When(o => !string.IsNullOrWhiteSpace(o.CompanyName));
+            RuleFor(o => o.TradeRegisterCity).NotEmpty().MaximumLength(100).When(o => !string.IsNullOrWhiteSpace(o.CompanyName));
         }
     }
 }

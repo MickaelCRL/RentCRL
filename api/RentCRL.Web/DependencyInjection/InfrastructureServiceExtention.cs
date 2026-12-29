@@ -1,15 +1,19 @@
 ﻿using RentCRL.Domain.RentPayments;
 using RentCRL.Infrastructure.RentPayments;
 using Microsoft.Azure.Cosmos;
+using RentCRL.Domain.BankTransfers;
 using RentCRL.Domain.Emails;
 using RentCRL.Domain.Base;
 using RentCRL.Domain.Contracts;
 using RentCRL.Domain.Properties;
 using RentCRL.Domain.Users;
+using RentCRL.Infrastructure.BankTransfers;
 using RentCRL.Infrastructure.Base;
 using RentCRL.Infrastructure.Contracts;
 using RentCRL.Infrastructure.Database;
+using RentCRL.Domain.PaymentAccounts;
 using RentCRL.Infrastructure.Emails;
+using RentCRL.Infrastructure.PaymentAccounts;
 using RentCRL.Infrastructure.Properties;
 using RentCRL.Infrastructure.Users;
 
@@ -32,9 +36,19 @@ namespace RentCRL.Web.DependencyInjection
             services.AddScoped<IContractRepository, ContractRepository>();
             services.AddScoped<ITenantRepository, TenantRepository>();
             services.AddScoped<IRentPaymentRepository, RentPaymentRepository>();
+            services.AddScoped<IBankTransferRepository, BankTransferRepository>();
             services.AddSingleton<IReceiptGenerator, QuestPdfReceiptGenerator>();
 
             AddEmailService(builder);
+            AddPaymentAccountProvider(builder);
+        }
+
+        public static void AddPaymentAccountProvider(WebApplicationBuilder builder)
+        {
+            var stripeSettings = builder.Configuration.GetSection(nameof(StripeSettings)).Get<StripeSettings>() ?? new StripeSettings();
+
+            builder.Services.AddSingleton(stripeSettings);
+            builder.Services.AddSingleton<IPaymentAccountProvider, StripePaymentAccountProvider>();
         }
 
         public static void AddEmailService(WebApplicationBuilder builder)

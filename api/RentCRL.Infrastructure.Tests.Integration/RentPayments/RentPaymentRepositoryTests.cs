@@ -69,6 +69,20 @@ namespace RentCRL.Infrastructure.Tests.Integration.RentPayments
             result.ShouldBeNull();
         }
 
+        [Test]
+        public async Task MarkReceipt_PaymentExists_StoresDates()
+        {
+            var deliveredAt = new DateTimeOffset(2026, 3, 4, 8, 0, 0, TimeSpan.Zero);
+
+            await _rentPaymentRepository.MarkReceiptAsDeliveredAsync(_march.Id, deliveredAt);
+            await _rentPaymentRepository.MarkReceiptAsEmailedAsync(_march.Id, deliveredAt.AddDays(1));
+
+            var result = await _rentPaymentRepository.GetByIdAsync(_march.Id);
+            result.ReceiptDeliveredAt.ShouldBe(deliveredAt);
+            result.ReceiptEmailedAt.ShouldBe(deliveredAt.AddDays(1));
+            result.Total.ShouldBe(_march.Total);
+        }
+
         private static RentPayment CreateRentPayment(Guid contractId, Guid ownerId, Guid tenantId, int month)
         {
             return new RentPayment(

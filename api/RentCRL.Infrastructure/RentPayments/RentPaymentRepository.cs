@@ -66,6 +66,30 @@ namespace RentCRL.Infrastructure.RentPayments
             return response.FirstOrDefault();
         }
 
+        public async Task<RentPayment> MarkReceiptAsDeliveredAsync(Guid rentPaymentId, DateTimeOffset deliveredAt)
+        {
+            var stringId = rentPaymentId.ToString();
+            var response = await GetContainer().PatchItemAsync<RentPayment>(
+                id: stringId,
+                partitionKey: new PartitionKey(stringId),
+                [PatchOperation.Set("/ReceiptDeliveredAt", deliveredAt)]
+            );
+
+            return response;
+        }
+
+        public async Task<RentPayment> MarkReceiptAsEmailedAsync(Guid rentPaymentId, DateTimeOffset emailedAt)
+        {
+            var stringId = rentPaymentId.ToString();
+            var response = await GetContainer().PatchItemAsync<RentPayment>(
+                id: stringId,
+                partitionKey: new PartitionKey(stringId),
+                [PatchOperation.Set("/ReceiptEmailedAt", emailedAt)]
+            );
+
+            return response;
+        }
+
         private static async Task<List<RentPayment>> ReadAllAsync(FeedIterator<RentPayment> feedIterator)
         {
             var results = new List<RentPayment>();

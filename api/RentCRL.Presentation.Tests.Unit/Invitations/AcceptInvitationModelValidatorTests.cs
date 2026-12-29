@@ -16,7 +16,7 @@ namespace RentCRL.Presentation.Tests.Unit.Invitations
         {
             _fixture = new Fixture();
             _validator = new AcceptInvitationModelValidator();
-            _model = new AcceptInvitationModel("Jean", "Dupont", _fixture.CreatePhoneNumber());
+            _model = new AcceptInvitationModel("Jean", "Dupont", _fixture.CreatePhoneNumber(), HasAcceptedTerms: true);
         }
 
         [Test]
@@ -29,8 +29,15 @@ namespace RentCRL.Presentation.Tests.Unit.Invitations
         [Test]
         public void Validate_ProfileIsEmpty_NoError()
         {
-            var result = _validator.TestValidate(new AcceptInvitationModel(null, null, null));
+            var result = _validator.TestValidate(new AcceptInvitationModel(null, null, null, HasAcceptedTerms: true));
             result.ShouldNotHaveAnyValidationErrors();
+        }
+
+        [Test]
+        public void Validate_TermsNotAccepted_Error()
+        {
+            var result = _validator.TestValidate(_model with { HasAcceptedTerms = false });
+            result.ShouldHaveValidationErrorFor(m => m.HasAcceptedTerms);
         }
 
         [Test]

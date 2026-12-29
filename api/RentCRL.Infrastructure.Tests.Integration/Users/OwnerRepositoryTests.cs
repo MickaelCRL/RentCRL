@@ -1,4 +1,5 @@
 ﻿using RentCRL.Domain;
+using RentCRL.Domain.PaymentAccounts;
 using AutoFixture;
 using RentCRL.Domain.Users;
 using RentCRL.Infrastructure.Users;
@@ -84,15 +85,50 @@ namespace RentCRL.Infrastructure.Tests.Integration.Users
             var address = new Address("12 rue", null, "69000", "Lyon", "France");
             await _cosmosDbTestEnvironment.GetEntitiesContainer().CreateItemAsync(owner);
 
-            await _ownerRepository.UpdateOwnerAsync(owner.Id, "Jeanne", "Martin", "+33612345678", address);
+            await _ownerRepository.UpdateOwnerAsync(owner.Id, "Jeanne", "Martin", "+33612345678", address, "SCI Les Lilas", "123456789", "Lyon");
 
             var result = await _ownerRepository.GetByIdAsync(owner.Id);
             result.FirstName.ShouldBe("Jeanne");
             result.LastName.ShouldBe("Martin");
             result.PhoneNumber.ShouldBe("+33612345678");
             result.Address.ShouldBe(address);
+            result.CompanyName.ShouldBe("SCI Les Lilas");
+            result.Siren.ShouldBe("123456789");
+            result.TradeRegisterCity.ShouldBe("Lyon");
             result.Email.ShouldBe(owner.Email);
             result.Auth0Id.ShouldBe(owner.Auth0Id);
+        }
+
+        [Test]
+        public async Task AssignPaymentAccountAsync_OwnerExists_KeptWhenProfileIsUpdated()
+        {
+            var owner = OwnerBuilder.Build().Create();
+            await _cosmosDbTestEnvironment.GetEntitiesContainer().CreateItemAsync(owner);
+
+            await _ownerRepository.AssignPaymentAccountAsync(owner.Id, "acct_123");
+            await _ownerRepository.UpdateOwnerAsync(owner.Id, "Jeanne", "Martin", "+33612345678", owner.Address, null, null, null);
+
+            var result = await _ownerRepository.GetByIdAsync(owner.Id);
+            result.PaymentAccountId.ShouldBe("acct_123");
+
+            await _ownerRepository.AssignPaymentAccountAsync(owner.Id, null);
+            (await _ownerRepository.GetByIdAsync(owner.Id)).PaymentAccountId.ShouldBeNull();
+        }
+
+        [Test]
+        public async Task AssignFamilyAllowanceFundIbanAsync_OwnerFoundByPaymentAccount_ReturnsIban()
+        {
+            var owner = OwnerBuilder.Build().Create();
+            var iban = new VirtualIban("cus_1", "FR7630001007941234567890185", "TESTFRPP", "SCI Les Lilas", new DateTimeOffset(2026, 1, 10, 0, 0, 0, TimeSpan.Zero));
+            await _cosmosDbTestEnvironment.GetEntitiesContainer().CreateItemAsync(owner);
+
+            await _ownerRepository.AssignPaymentAccountAsync(owner.Id, "acct_456");
+            await _ownerRepository.AssignFamilyAllowanceFundIbanAsync(owner.Id, iban);
+
+            var result = await _ownerRepository.GetByPaymentAccountIdAsync("acct_456");
+            result.Id.ShouldBe(owner.Id);
+            result.FamilyAllowanceFundIban.ShouldBe(iban);
+            (await _ownerRepository.GetByPaymentAccountIdAsync("acct_unknown")).ShouldBeNull();
         }
     }
 }

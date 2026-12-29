@@ -1,6 +1,7 @@
 ﻿using Microsoft.Azure.Cosmos;
 using Microsoft.Azure.Cosmos.Linq;
 using RentCRL.Domain.Contracts;
+using RentCRL.Domain.PaymentAccounts;
 using RentCRL.Infrastructure.Base;
 using RentCRL.Infrastructure.Database;
 using Serilog;
@@ -88,6 +89,30 @@ namespace RentCRL.Infrastructure.Contracts
                 id: stringId,
                 partitionKey: new PartitionKey(stringId),
                 patchOperations
+            );
+
+            return response;
+        }
+
+        public async Task<Contract> AssignVirtualIbanAsync(Guid contractId, VirtualIban virtualIban)
+        {
+            var stringId = contractId.ToString();
+            var response = await GetContainer().PatchItemAsync<Contract>(
+                id: stringId,
+                partitionKey: new PartitionKey(stringId),
+                [PatchOperation.Set("/VirtualIban", virtualIban)]
+            );
+
+            return response;
+        }
+
+        public async Task<Contract> AcceptElectronicReceiptAsync(Guid contractId, DateTimeOffset acceptedAt)
+        {
+            var stringId = contractId.ToString();
+            var response = await GetContainer().PatchItemAsync<Contract>(
+                id: stringId,
+                partitionKey: new PartitionKey(stringId),
+                [PatchOperation.Set("/ElectronicReceiptAcceptedAt", acceptedAt)]
             );
 
             return response;

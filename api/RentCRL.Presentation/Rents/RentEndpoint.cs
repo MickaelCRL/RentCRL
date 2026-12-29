@@ -239,6 +239,11 @@ namespace RentCRL.Presentation.Rents
             if (error == RentPaymentErrors.RentPaymentDoesNotBelongToUser)
                 return Results.Forbid();
 
+            if (error == RentPaymentErrors.ReceiptAlreadyDelivered
+                || error == RentPaymentErrors.RentPaidByBankTransfer
+                || error == RentPaymentErrors.ElectronicReceiptNotAccepted)
+                return Results.Conflict(new { code = error.Code });
+
             return Results.Problem(statusCode: StatusCodes.Status500InternalServerError);
         }
 

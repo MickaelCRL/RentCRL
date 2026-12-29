@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using RentCRL.Application.Contracts;
 using RentCRL.Application.Invitations;
+using RentCRL.Application.PaymentAccounts;
 using RentCRL.Application.Properties;
 using RentCRL.Application.Users;
 using RentCRL.Domain.Contracts;
@@ -20,6 +21,7 @@ namespace RentCRL.Presentation.Contracts
         public const string ContractRoute = "/owners/{ownerId:guid}/contracts/{contractId:guid}";
         public const string ContractInvitationRoute = "/owners/{ownerId:guid}/contracts/{contractId:guid}/invite";
         public const string TenantContractsRoute = "/tenants/{tenantId:guid}/contracts";
+        public const string AcceptTermsRoute = "/tenants/{tenantId:guid}/contracts/{contractId:guid}/accept-terms";
 
         public static void MapContractEndpoint(this IEndpointRouteBuilder app)
         {
@@ -50,6 +52,10 @@ namespace RentCRL.Presentation.Contracts
             app.MapGet(TenantContractsRoute, GetTenantContracts)
                .RequireAuthorization()
                .WithName("GetTenantContracts");
+
+            app.MapPost(AcceptTermsRoute, AcceptTerms)
+               .RequireAuthorization()
+               .WithName("AcceptTerms");
         }
 
         internal static async Task<IResult> GetTenantContracts(
@@ -70,6 +76,32 @@ namespace RentCRL.Presentation.Contracts
                 var contracts = result.Value.Select(c => c.ToModel()).ToList();
                 return Results.Ok(contracts);
             }
+
+            return Results.Problem(statusCode: StatusCodes.Status500InternalServerError);
+        }
+
+        internal static async Task<IResult> AcceptTerms(
+            Guid tenantId,
+            Guid contractId,
+            ITenantService tenantService,
+            IContractService contractService,
+            ClaimsPrincipal user
+        )
+        {
+            var isTenantEmailValid = await user.IsTenantEmailMatchingAsync(tenantId, tenantService);
+            if (!isTenantEmailValid)
+                return Results.Unauthorized();
+
+            var result = await contractService.AcceptTermsAsync(tenantId, contractId);
+
+            if (result.IsSuccess)
+                return Results.NoContent();
+
+            if (result.Error == ContractErrors.CouldNotFoundContractById)
+                return Results.NotFound();
+
+            if (result.Error == ContractErrors.ContractDoesNotBelongToTenant)
+                return Results.Forbid();
 
             return Results.Problem(statusCode: StatusCodes.Status500InternalServerError);
         }
@@ -221,7 +253,8 @@ namespace RentCRL.Presentation.Contracts
             if (result.IsSuccess)
                 return Results.NoContent();
 
-            if (result.Error == ContractErrors.ContractHasRentPayments)
+            if (result.Error == ContractErrors.ContractHasRentPayments
+                || result.Error == ContractErrors.ContractHasBankTransfers)
                 return Results.Conflict(new { code = result.Error.Code });
 
             return Results.Problem(statusCode: StatusCodes.Status500InternalServerError);
@@ -255,6 +288,7 @@ namespace RentCRL.Presentation.Contracts
             IContractService contractService,
             IOwnerService ownerService,
             IPropertyService propertyService,
+            IPaymentAccountService paymentAccountService,
             IValidator<ContractModel> validator,
             ClaimsPrincipal user
         )
@@ -287,6 +321,9 @@ namespace RentCRL.Presentation.Contracts
 
             if (result.IsSuccess)
             {
+                // The lease is created even if its IBAN cannot be issued now: the payment account page issues the missing ones
+                await paymentAccountService.IssueVirtualIbansAsync(ownerId);
+
                 var newContract = result.Value.ToModel();
                 return Results.Ok(newContract);
             }

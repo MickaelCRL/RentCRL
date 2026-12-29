@@ -11,6 +11,9 @@ namespace RentCRL.Domain.Contracts
         public static readonly Error ContractDoesNotBelongToOwner =
             new("ContractDoesNotBelongToOwner", "Contract does not belong to owner");
 
+        public static readonly Error ContractDoesNotBelongToTenant =
+            new("ContractDoesNotBelongToTenant", "Contract does not belong to tenant");
+
         public static readonly Error TenantAlreadyAssigned =
             new("TenantAlreadyAssigned", "A tenant is already assigned to this contract");
 
@@ -19,6 +22,9 @@ namespace RentCRL.Domain.Contracts
 
         public static readonly Error ContractHasRentPayments =
             new("ContractHasRentPayments", "Contract has recorded rent payments and cannot be deleted");
+
+        public static readonly Error ContractHasBankTransfers =
+            new("ContractHasBankTransfers", "Contract has received bank transfers and cannot be deleted");
 
         public static readonly Error EndDateBeforeStartDate =
             new("EndDateBeforeStartDate", "End date must be after the start date");

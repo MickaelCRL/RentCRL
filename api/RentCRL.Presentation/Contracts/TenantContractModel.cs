@@ -1,4 +1,5 @@
 ﻿using RentCRL.Presentation.Addresses;
+using RentCRL.Presentation.PaymentAccounts;
 
 namespace RentCRL.Presentation.Contracts
 {
@@ -13,11 +14,12 @@ namespace RentCRL.Presentation.Contracts
         DateTimeOffset? EndDate,
         string PropertyName,
         AddressModel PropertyAddress,
-        string OwnerFirstName,
-        string OwnerLastName,
+        string OwnerFullName,
         string OwnerEmail,
         string OwnerPhoneNumber,
-        AddressModel OwnerAddress
+        AddressModel OwnerAddress,
+        VirtualIbanModel VirtualIban,
+        DateTimeOffset? ElectronicReceiptAcceptedAt
     )
     { }
 }

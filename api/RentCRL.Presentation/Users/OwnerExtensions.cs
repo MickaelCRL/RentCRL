@@ -15,7 +15,12 @@ namespace RentCRL.Presentation.Users
                 owner.LastName,
                 owner.Email,
                 owner.PhoneNumber,
-                owner.Address.ToModel()
+                owner.Address.ToModel(),
+                owner.CompanyName,
+                owner.Siren,
+                owner.PaymentAccountId != null,
+                owner.IsLegalIdentityLocked,
+                owner.TradeRegisterCity
             );
         }
     }

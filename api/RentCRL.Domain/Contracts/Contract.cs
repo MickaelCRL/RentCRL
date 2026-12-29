@@ -1,5 +1,6 @@
 ﻿using Newtonsoft.Json;
 using RentCRL.Domain.Base;
+using RentCRL.Domain.PaymentAccounts;
 
 namespace RentCRL.Domain.Contracts
 {
@@ -18,6 +19,11 @@ namespace RentCRL.Domain.Contracts
         public DateTimeOffset StartDate { get; private set; }
         public DateTimeOffset? EndDate { get; private set; }
         public string Note { get; private set; }
+        // Where the tenant pays the rent, once the owner has activated automatic collection
+        public VirtualIban VirtualIban { get; private set; }
+        // Date the tenant accepted the terms of use, which include electronic receipts: French law requires this express
+        // agreement (article 21 of law no. 89-462). Null until the tenant accepts.
+        public DateTimeOffset? ElectronicReceiptAcceptedAt { get; private set; }
 
         public Contract(
             Guid id,
@@ -52,10 +58,14 @@ namespace RentCRL.Domain.Contracts
             DateTimeOffset? endDate,
             string? note,
             DateTimeOffset? created,
-            DateTimeOffset? modified
+            DateTimeOffset? modified,
+            VirtualIban virtualIban = null,
+            DateTimeOffset? electronicReceiptAcceptedAt = null
         ) : base(id, nameof(Contract), created, modified)
         {
             InitializeProperties(ownerId, propertyId, tenantId, tenantEmail, rent, charges, deposit, familyAllowanceFundAmount, startDate, endDate, note);
+            VirtualIban = virtualIban;
+            ElectronicReceiptAcceptedAt = electronicReceiptAcceptedAt;
         }
 
         private void InitializeProperties(

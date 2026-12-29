@@ -14,7 +14,9 @@ import EditContractPage from "./pages/contracts/edit";
 import PropertyDetailPage from "./pages/properties/detail";
 import ProfilePage from "./pages/profile";
 import InvitePage from "./pages/invite";
+import TermsPage from "./pages/terms";
 import Rents from "./pages/rents";
+import PaymentAccountPage from "./pages/payment-account";
 
 const router = createBrowserRouter([
   {
@@ -32,6 +34,10 @@ const router = createBrowserRouter([
   {
     path: "/invite",
     element: <InvitePage />,
+  },
+  {
+    path: "/terms",
+    element: <TermsPage />,
   },
   {
     // Authenticated pages: Layout checks the session/profile and mounts the AppShell once
@@ -79,6 +85,10 @@ const router = createBrowserRouter([
           {
             path: "/rents",
             element: <Rents />,
+          },
+          {
+            path: "/payment-account",
+            element: <PaymentAccountPage />,
           },
         ],
       },

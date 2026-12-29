@@ -3,7 +3,7 @@ import Contract from "../../model/Contract";
 import Property from "../../model/Property";
 import Tenant from "../../model/Tenant";
 import { hasEnded, isCurrent } from "../../utils/contracts";
-import { formatCurrency, formatDate } from "../../utils/format";
+import { formatCurrency, formatShortDate } from "../../utils/format";
 import DataTable, { DataTableColumn } from "../ui/DataTable";
 import StatusChip from "../ui/StatusChip";
 import ContractActions from "./ContractActions";
@@ -67,12 +67,16 @@ export default function ContractsTable({
         formatCurrency((contract.rent ?? 0) + (contract.charges ?? 0)),
     },
     {
-      id: "period",
-      header: "Période",
-      render: (contract) =>
-        contract.endDate
-          ? `${formatDate(contract.startDate)} → ${formatDate(contract.endDate)}`
-          : `Depuis le ${formatDate(contract.startDate)}`,
+      id: "startDate",
+      header: "Début",
+      width: 110,
+      render: (contract) => formatShortDate(contract.startDate),
+    },
+    {
+      id: "endDate",
+      header: "Fin",
+      width: 110,
+      render: (contract) => formatShortDate(contract.endDate),
     },
     {
       id: "status",

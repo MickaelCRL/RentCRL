@@ -1,4 +1,5 @@
 ﻿using RentCRL.Domain.Base;
+using RentCRL.Domain.Contracts;
 using RentCRL.Domain.Emails;
 using RentCRL.Domain.Properties;
 using RentCRL.Domain.RentPayments;
@@ -19,6 +20,7 @@ namespace RentCRL.Application.Rents
         private readonly IOwnerRepository _ownerRepository;
         private readonly ITenantRepository _tenantRepository;
         private readonly IPropertyRepository _propertyRepository;
+        private readonly IContractRepository _contractRepository;
         private readonly IReceiptGenerator _receiptGenerator;
         private readonly IEmailService _emailService;
 
@@ -28,6 +30,7 @@ namespace RentCRL.Application.Rents
             IOwnerRepository ownerRepository,
             ITenantRepository tenantRepository,
             IPropertyRepository propertyRepository,
+            IContractRepository contractRepository,
             IReceiptGenerator receiptGenerator,
             IEmailService emailService
         )
@@ -37,6 +40,7 @@ namespace RentCRL.Application.Rents
             _ownerRepository = ownerRepository;
             _tenantRepository = tenantRepository;
             _propertyRepository = propertyRepository;
+            _contractRepository = contractRepository;
             _receiptGenerator = receiptGenerator;
             _emailService = emailService;
         }
@@ -62,7 +66,11 @@ namespace RentCRL.Application.Rents
             if (rentPayment.TenantId != tenantId)
                 return RentPaymentErrors.RentPaymentDoesNotBelongToUser;
 
-            return await BuildReceiptFileAsync(rentPayment);
+            var receiptResult = await BuildReceiptFileAsync(rentPayment);
+            if (receiptResult.IsSuccess)
+                await MarkAsDeliveredAsync(rentPayment);
+
+            return receiptResult;
         }
 
         public async Task<Result> SendReceiptAsync(Guid ownerId, Guid rentPaymentId)
@@ -74,6 +82,11 @@ namespace RentCRL.Application.Rents
             if (rentPayment.OwnerId != ownerId)
                 return Result.Failure(RentPaymentErrors.RentPaymentDoesNotBelongToUser);
 
+            // Without the agreement of the tenant, the owner hands over the receipt on paper
+            var contract = await _contractRepository.GetByIdAsync(rentPayment.ContractId);
+            if (contract?.ElectronicReceiptAcceptedAt == null)
+                return Result.Failure(RentPaymentErrors.ElectronicReceiptNotAccepted);
+
             var tenant = await _tenantRepository.GetByIdAsync(rentPayment.TenantId);
             if (tenant == null)
                 return Result.Failure(UserErrors.CouldNotFindUserWithId);
@@ -83,7 +96,20 @@ namespace RentCRL.Application.Rents
                 return Result.Failure(receiptResult.Error);
 
             var message = BuildReceiptEmail(rentPayment, tenant, receiptResult.Value);
-            return await _emailService.SendEmailAsync(message);
+            var emailResult = await _emailService.SendEmailAsync(message);
+            if (emailResult.IsSuccess)
+            {
+                await MarkAsDeliveredAsync(rentPayment);
+                await _rentPaymentRepository.MarkReceiptAsEmailedAsync(rentPayment.Id, _dateTimeProvider.UtcNow);
+            }
+
+            return emailResult;
+        }
+
+        private async Task MarkAsDeliveredAsync(RentPayment rentPayment)
+        {
+            if (!rentPayment.ReceiptDeliveredAt.HasValue)
+                await _rentPaymentRepository.MarkReceiptAsDeliveredAsync(rentPayment.Id, _dateTimeProvider.UtcNow);
         }
 
         private async Task<Result<ReceiptFile>> BuildReceiptFileAsync(RentPayment rentPayment)
@@ -101,7 +127,7 @@ namespace RentCRL.Application.Rents
                 return PropertyErrors.CouldNotFoundPropertyById;
 
             var receipt = new RentReceipt(
-                $"{owner.FirstName} {owner.LastName}",
+                owner.FullName,
                 owner.Address,
                 $"{tenant.FirstName} {tenant.LastName}",
                 property.Name,
@@ -112,7 +138,10 @@ namespace RentCRL.Application.Rents
                 rentPayment.Charges,
                 rentPayment.FamilyAllowanceFundAmount,
                 FrenchCalendar.ToFrenchDate(rentPayment.PaidAt),
-                FrenchCalendar.Today(_dateTimeProvider)
+                FrenchCalendar.Today(_dateTimeProvider),
+                owner.CompanyName == null ? null : $"{owner.FirstName} {owner.LastName}",
+                owner.Siren,
+                owner.TradeRegisterCity
             );
 
             var content = _receiptGenerator.GenerateReceipt(receipt);

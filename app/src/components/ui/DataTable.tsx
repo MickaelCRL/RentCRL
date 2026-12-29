@@ -35,6 +35,13 @@ interface DataTableProps<T> {
 
 const SKELETON_ROWS = 4;
 
+// Actions stay reachable when the table is wider than the window
+const stickyActionsSx = {
+  position: "sticky",
+  right: 0,
+  bgcolor: "background.paper",
+} as const;
+
 // Dense flat table on desktop, stacked cards below "md" (tenants and owners
 // on phones). Columns are declared once and used by both renderings.
 function DataTable<T>({
@@ -121,7 +128,12 @@ function DataTable<T>({
                 {column.header}
               </TableCell>
             ))}
-            {renderActions && <TableCell align="right" sx={{ width: 120 }} />}
+            {renderActions && (
+              <TableCell
+                align="right"
+                sx={{ width: 120, ...stickyActionsSx }}
+              />
+            )}
           </TableRow>
         </TableHead>
         <TableBody>
@@ -144,7 +156,9 @@ function DataTable<T>({
                     </TableCell>
                   ))}
                   {renderActions && (
-                    <TableCell align="right">{renderActions(row)}</TableCell>
+                    <TableCell align="right" sx={stickyActionsSx}>
+                      {renderActions(row)}
+                    </TableCell>
                   )}
                 </TableRow>
               ))}

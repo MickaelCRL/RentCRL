@@ -13,7 +13,16 @@ export async function getOwnerByIdAsync(ownerId: string): Promise<Owner> {
 
 export async function updateOwnerAsync(
   ownerId: string,
-  profile: Pick<Owner, "firstName" | "lastName" | "phoneNumber" | "address">,
+  profile: Pick<
+    Owner,
+    | "firstName"
+    | "lastName"
+    | "phoneNumber"
+    | "address"
+    | "companyName"
+    | "siren"
+    | "tradeRegisterCity"
+  >,
 ): Promise<Owner> {
   const response = await api.patch<Owner>(`/owners/${ownerId}`, profile);
   return response.data;

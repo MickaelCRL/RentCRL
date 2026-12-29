@@ -26,6 +26,9 @@ namespace RentCRL.Domain.RentPayments
         public DateOnly LastDay => FirstDay.AddMonths(1).AddDays(-1);
         public int DaysInMonth => DateTime.DaysInMonth(Year, Month);
 
+        public RentPeriod Next() => From(FirstDay.AddMonths(1));
+        public RentPeriod Previous() => From(FirstDay.AddMonths(-1));
+
         public static bool TryParse(string? value, out RentPeriod period)
         {
             period = null;

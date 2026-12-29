@@ -3,6 +3,7 @@ import { useAuth0 } from "@auth0/auth0-react";
 import { useNavigate } from "react-router-dom";
 import { Box, Button, CircularProgress, TextField } from "@mui/material";
 import AuthLayout from "../components/layout/AuthLayout";
+import CompanyFields from "../components/profile/CompanyFields";
 import AddressFields from "../components/ui/AddressFields";
 import { FormRow, FormSection } from "../components/ui/FormCard";
 import { useNotification } from "../contexts/NotificationContext";
@@ -12,6 +13,11 @@ import Owner from "../model/Owner";
 import Regexes from "../model/Regexes";
 import { createOwnerAsync } from "../services/users/ownerServices";
 import { emptyAddress, isAddressComplete } from "../utils/address";
+import {
+  getCompanyValues,
+  isCompanyComplete,
+  toCompanyRequest,
+} from "../utils/company";
 
 const Registration = () => {
   const { user, isAuthenticated } = useAuth0();
@@ -25,6 +31,7 @@ const Registration = () => {
   const [phoneNumber, setPhoneNumber] = useState("");
   const [phoneNumberError, setPhoneNumberError] = useState("");
   const [address, setAddress] = useState<Address>(emptyAddress);
+  const [company, setCompany] = useState(() => getCompanyValues());
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
@@ -63,6 +70,7 @@ const Registration = () => {
       phoneNumber,
       entityType: "Owner",
       address,
+      ...toCompanyRequest(company),
     };
 
     setIsSubmitting(true);
@@ -82,7 +90,8 @@ const Registration = () => {
     lastName.trim() !== "" &&
     phoneNumber !== "" &&
     phoneNumberError === "" &&
-    isAddressComplete(address);
+    isAddressComplete(address) &&
+    isCompanyComplete(company);
 
   if (!user) return null;
 
@@ -98,6 +107,7 @@ const Registration = () => {
         sx={{ display: "flex", flexDirection: "column", gap: 3 }}
       >
         <FormSection title="Informations personnelles">
+          <CompanyFields values={company} onChange={setCompany} />
           <FormRow>
             <TextField
               label="Prénom"
@@ -123,7 +133,14 @@ const Registration = () => {
           />
         </FormSection>
 
-        <FormSection title="Adresse légale">
+        <FormSection
+          title="Adresse légale"
+          description={
+            company.isCompany
+              ? "Celle du siège de la société, comme sur le Kbis."
+              : undefined
+          }
+        >
           <AddressFields address={address} onChange={setAddress} />
         </FormSection>
 

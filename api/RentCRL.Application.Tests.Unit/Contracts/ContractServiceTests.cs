@@ -1,6 +1,7 @@
 ﻿using AutoFixture.NUnit3;
 using Moq;
 using RentCRL.Application.Contracts;
+using RentCRL.Domain.BankTransfers;
 using RentCRL.Domain.Base;
 using RentCRL.Domain.Contracts;
 using RentCRL.Domain.Properties;
@@ -18,6 +19,8 @@ namespace RentCRL.Application.Tests.Unit.Contracts
         private Mock<IPropertyRepository> _propertyRepositoryMock;
         private Mock<IOwnerRepository> _ownerRepositoryMock;
         private Mock<IRentPaymentRepository> _rentPaymentRepositoryMock;
+        private Mock<IBankTransferRepository> _bankTransferRepositoryMock;
+        private Mock<IDateTimeProvider> _dateTimeProviderMock;
         private ContractService _contractService;
 
         [SetUp]
@@ -28,12 +31,16 @@ namespace RentCRL.Application.Tests.Unit.Contracts
             _propertyRepositoryMock = new Mock<IPropertyRepository>();
             _ownerRepositoryMock = new Mock<IOwnerRepository>();
             _rentPaymentRepositoryMock = new Mock<IRentPaymentRepository>();
+            _bankTransferRepositoryMock = new Mock<IBankTransferRepository>();
+            _dateTimeProviderMock = new Mock<IDateTimeProvider>();
             _contractService = new ContractService(
                 _guidProviderMock.Object,
                 _contractRepositoryMock.Object,
                 _propertyRepositoryMock.Object,
                 _ownerRepositoryMock.Object,
-                _rentPaymentRepositoryMock.Object
+                _rentPaymentRepositoryMock.Object,
+                _bankTransferRepositoryMock.Object,
+                _dateTimeProviderMock.Object
             );
         }
 
@@ -81,6 +88,55 @@ namespace RentCRL.Application.Tests.Unit.Contracts
             _contractRepositoryMock.Verify(r => r.DeleteAsync(It.IsAny<Guid>()), Times.Never);
             response.IsSuccess.ShouldBeFalse();
             response.Error.ShouldBe(ContractErrors.ContractHasRentPayments);
+        }
+
+        [TestCase(false, 1)]
+        [TestCase(true, 0)]
+        public async Task AcceptTermsAsync_OwnContract_KeepFirstAgreement(bool wasAccepted, int expectedUpdates)
+        {
+            var now = new DateTimeOffset(2026, 3, 10, 9, 0, 0, TimeSpan.Zero);
+            var tenantId = Guid.NewGuid();
+            var contract = ContractBuilder.Build().WithTenantId(tenantId).WithElectronicReceiptAcceptedAt(wasAccepted ? now.AddDays(-5) : null).Create();
+            _dateTimeProviderMock.Setup(p => p.UtcNow).Returns(now);
+            _contractRepositoryMock.Setup(r => r.GetByIdAsync(contract.Id)).ReturnsAsync(contract);
+
+            var response = await _contractService.AcceptTermsAsync(tenantId, contract.Id);
+
+            response.IsSuccess.ShouldBeTrue();
+            _contractRepositoryMock.Verify(r => r.AcceptElectronicReceiptAsync(contract.Id, now), Times.Exactly(expectedUpdates));
+        }
+
+        [Test]
+        public async Task AcceptTermsAsync_ContractOfAnotherTenant_ReturnFailure()
+        {
+            var contract = SetupContract(tenantId: Guid.NewGuid());
+
+            var response = await _contractService.AcceptTermsAsync(Guid.NewGuid(), contract.Id);
+
+            response.Error.ShouldBe(ContractErrors.ContractDoesNotBelongToTenant);
+            _contractRepositoryMock.Verify(r => r.AcceptElectronicReceiptAsync(It.IsAny<Guid>(), It.IsAny<DateTimeOffset>()), Times.Never);
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public async Task DeleteContractByIdAsync_TransferReceived_ReturnContractHasBankTransfers(bool isFamilyAllowanceFund)
+        {
+            var contract = SetupContract(tenantId: Guid.NewGuid());
+            SetupTransfer(contract, isFamilyAllowanceFund ? null : contract.Id, 200m);
+
+            var response = await _contractService.DeleteContractByIdAsync(contract.Id);
+
+            response.Error.ShouldBe(ContractErrors.ContractHasBankTransfers);
+            _contractRepositoryMock.Verify(r => r.DeleteAsync(It.IsAny<Guid>()), Times.Never);
+        }
+
+        private void SetupTransfer(Contract contract, Guid? transferContractId, decimal amount)
+        {
+            var receivedAt = new DateTimeOffset(2026, 3, 3, 0, 0, 0, TimeSpan.Zero);
+            var source = transferContractId.HasValue ? BankTransferSource.Tenant : BankTransferSource.FamilyAllowanceFund;
+            _bankTransferRepositoryMock
+                .Setup(r => r.GetByOwnerIdAsync(contract.OwnerId))
+                .ReturnsAsync([new BankTransfer(contract.OwnerId, transferContractId, source, "ccsbtxn_1", amount, null, null, null, receivedAt, [new TransferAllocation(contract.Id, "2026-03", amount)])]);
         }
 
         [Test, AutoData]
@@ -209,8 +265,7 @@ namespace RentCRL.Application.Tests.Unit.Contracts
             tenantContract.FamilyAllowanceFundAmount.ShouldBe(contract.FamilyAllowanceFundAmount);
             tenantContract.PropertyName.ShouldBe(property.Name);
             tenantContract.PropertyAddress.ShouldBe(property.Address);
-            tenantContract.OwnerFirstName.ShouldBe(owner.FirstName);
-            tenantContract.OwnerLastName.ShouldBe(owner.LastName);
+            tenantContract.OwnerFullName.ShouldBe(owner.FullName);
             tenantContract.OwnerEmail.ShouldBe(owner.Email);
             tenantContract.OwnerAddress.ShouldBe(owner.Address);
         }
@@ -351,6 +406,20 @@ namespace RentCRL.Application.Tests.Unit.Contracts
 
             response.Error.ShouldBe(ContractErrors.ContractHasRentPaymentsAfterEndDate);
             VerifyContractNotUpdated();
+        }
+
+        // The payment cannot be cancelled any more: it must not prevent the lease from ending
+        [Test]
+        public async Task UpdateContractAsync_RentPaidByTransferAfterEndDate_UpdateContract()
+        {
+            var contract = SetupContract(tenantId: Guid.NewGuid());
+            SetupMarchRentPayment(contract);
+            SetupTransfer(contract, contract.Id, 10000m);
+            var endDate = new DateTimeOffset(2026, 3, 30, 0, 0, 0, TimeSpan.Zero);
+
+            await _contractService.UpdateContractAsync(contract.Id, contract.TenantEmail, 900m, 60m, 800m, 0m, endDate, "note");
+
+            _contractRepositoryMock.Verify(r => r.UpdateContractAsync(contract.Id, contract.TenantEmail, 900m, 60m, 800m, 0m, endDate, "note"), Times.Once);
         }
 
         [Test]

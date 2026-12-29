@@ -1,6 +1,8 @@
 ﻿using RentCRL.Application.Rents;
+using RentCRL.Application.BankTransfers;
 using RentCRL.Application.Contracts;
 using RentCRL.Application.Invitations;
+using RentCRL.Application.PaymentAccounts;
 using RentCRL.Application.Properties;
 using RentCRL.Application.Users;
 
@@ -17,6 +19,11 @@ namespace RentCRL.Web.DependencyInjection
                 AppBaseUrl = builder.Configuration["AppBaseUrl"]
             });
 
+            services.AddSingleton(new PaymentAccountSettings
+            {
+                AppBaseUrl = builder.Configuration["AppBaseUrl"]
+            });
+
             services.AddTransient<IUserService, UserService>();
             services.AddTransient<IOwnerService, OwnerService>();
             services.AddTransient<ITenantService, TenantService>();
@@ -25,6 +32,8 @@ namespace RentCRL.Web.DependencyInjection
             services.AddTransient<IInvitationService, InvitationService>();
             services.AddTransient<IRentService, RentService>();
             services.AddTransient<IReceiptService, ReceiptService>();
+            services.AddTransient<IPaymentAccountService, PaymentAccountService>();
+            services.AddTransient<IBankTransferService, BankTransferService>();
         }
     }
 }

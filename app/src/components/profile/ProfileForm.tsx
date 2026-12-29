@@ -4,22 +4,36 @@ import { useNavigate } from "react-router-dom";
 import { useSWRConfig } from "swr";
 import { useNotification } from "../../contexts/NotificationContext";
 import { useUserContext } from "../../contexts/UserContext";
-import Address from "../../model/Address";
+import Owner from "../../model/Owner";
 import Regexes from "../../model/Regexes";
 import User from "../../model/User";
 import { updateTenantAsync } from "../../services/tenants/tenantServices";
 import { updateOwnerAsync } from "../../services/users/ownerServices";
 import { emptyAddress, isAddressComplete } from "../../utils/address";
+import {
+  getCompanyValues,
+  isCompanyComplete,
+  toCompanyRequest,
+} from "../../utils/company";
 import AddressFields from "../ui/AddressFields";
 import { FormCard, FormRow, FormSection } from "../ui/FormCard";
+import CompanyFields from "./CompanyFields";
 
 interface ProfileFormProps {
   user: User;
-  // Owners only: legal address printed on the receipts
-  initialAddress?: Address;
+  // Owners only: full profile, with the legal details printed on the receipts
+  owner?: Owner;
 }
 
-function ProfileForm({ user, initialAddress }: ProfileFormProps) {
+function getCompanyHelperText(owner?: Owner) {
+  if (owner?.isLegalIdentityLocked)
+    return "Non modifiable : vos IBAN de loyers sont émis pour ce bailleur.";
+  if (owner?.hasPaymentAccount)
+    return "Si vous changez de bailleur, le formulaire Stripe sera à refaire depuis le début.";
+  return undefined;
+}
+
+function ProfileForm({ user, owner }: ProfileFormProps) {
   const { setUserContext } = useUserContext();
   const { notify } = useNotification();
   const { mutate } = useSWRConfig();
@@ -29,10 +43,11 @@ function ProfileForm({ user, initialAddress }: ProfileFormProps) {
   const [firstName, setFirstName] = useState(user.firstName ?? "");
   const [lastName, setLastName] = useState(user.lastName ?? "");
   const [phoneNumber, setPhoneNumber] = useState(user.phoneNumber ?? "");
-  const [address, setAddress] = useState<Address>({
+  const [address, setAddress] = useState({
     ...emptyAddress,
-    ...initialAddress,
+    ...owner?.address,
   });
+  const [company, setCompany] = useState(() => getCompanyValues(owner));
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const isPhoneNumberValid = Regexes.phoneNumber.test(phoneNumber);
@@ -40,7 +55,7 @@ function ProfileForm({ user, initialAddress }: ProfileFormProps) {
     firstName.trim() !== "" &&
     lastName.trim() !== "" &&
     isPhoneNumberValid &&
-    (!isOwner || isAddressComplete(address));
+    (!isOwner || (isAddressComplete(address) && isCompanyComplete(company)));
 
   const handleSubmit = async () => {
     if (!user.id) return;
@@ -54,13 +69,18 @@ function ProfileForm({ user, initialAddress }: ProfileFormProps) {
     setIsSubmitting(true);
     try {
       const updatedUser = isOwner
-        ? await updateOwnerAsync(user.id, { ...profile, address })
+        ? await updateOwnerAsync(user.id, {
+            ...profile,
+            address,
+            ...toCompanyRequest(company),
+          })
         : await updateTenantAsync(user.id, profile);
 
       setUserContext(updatedUser);
       await Promise.all([
         mutate(["users", user.email]),
         mutate(["owner", user.id]),
+        mutate(["payment-account", user.id]),
       ]);
       notify("Profil mis à jour.");
     } catch {
@@ -79,6 +99,14 @@ function ProfileForm({ user, initialAddress }: ProfileFormProps) {
       onCancel={() => navigate("/dashboard")}
     >
       <FormSection title="Informations personnelles">
+        {isOwner && (
+          <CompanyFields
+            values={company}
+            onChange={setCompany}
+            isLocked={owner?.isLegalIdentityLocked}
+            helperText={getCompanyHelperText(owner)}
+          />
+        )}
         <FormRow>
           <TextField
             label="Prénom"
@@ -116,7 +144,11 @@ function ProfileForm({ user, initialAddress }: ProfileFormProps) {
       {isOwner && (
         <FormSection
           title="Adresse légale"
-          description="Elle figure sur les quittances de vos locataires."
+          description={
+            company.isCompany
+              ? "Celle du siège de la société, comme sur le Kbis. Elle figure sur les quittances de vos locataires."
+              : "Elle figure sur les quittances de vos locataires."
+          }
         >
           <AddressFields address={address} onChange={setAddress} />
         </FormSection>

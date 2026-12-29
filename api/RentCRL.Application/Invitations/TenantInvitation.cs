@@ -3,8 +3,7 @@
     public record TenantInvitation(
         Guid ContractId,
         string PropertyName,
-        string OwnerFirstName,
-        string OwnerLastName,
+        string OwnerFullName,
         string TenantEmail,
         decimal Rent,
         DateTimeOffset StartDate,
