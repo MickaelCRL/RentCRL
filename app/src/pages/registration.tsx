@@ -63,10 +63,8 @@ const Registration = () => {
     e.preventDefault();
 
     const owner: Owner = {
-      auth0Id: user?.sub,
       lastName: lastName.trim(),
       firstName: firstName.trim(),
-      email: user?.email,
       phoneNumber,
       entityType: "Owner",
       address,

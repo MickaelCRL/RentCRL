@@ -10,6 +10,22 @@ export async function getBankTransfersAsync(
   return response.data;
 }
 
+export interface SelectedRent {
+  contractId: string;
+  period: string;
+}
+
+export async function allocateBankTransferAsync(
+  ownerId: string,
+  bankTransferId: string,
+  rents: SelectedRent[],
+) {
+  await api.post(
+    `/owners/${ownerId}/bank-transfers/${bankTransferId}/allocate`,
+    { rents },
+  );
+}
+
 export async function reviewBankTransferAsync(
   ownerId: string,
   bankTransferId: string,

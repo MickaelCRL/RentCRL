@@ -78,9 +78,10 @@ namespace RentCRL.Infrastructure.Tests.Integration.Contracts
         {
             var contract = ContractBuilder.Build().Create();
             var endDate = new DateTimeOffset(2027, 6, 30, 0, 0, 0, TimeSpan.Zero);
+            var previousRent = new PreviousRent("2026-12", 800.5m, 50m, 0m);
             await _cosmosDbTestEnvironment.GetEntitiesContainer().CreateItemAsync(contract);
 
-            await _contractRepository.UpdateContractAsync(contract.Id, "new@example.com", 900.5m, 60m, 800m, 100m, endDate, "note");
+            await _contractRepository.UpdateContractAsync(contract.Id, "new@example.com", 900.5m, 60m, 800m, 100m, [previousRent], endDate, "note");
 
             var result = await _contractRepository.GetByIdAsync(contract.Id);
             result.TenantEmail.ShouldBe("new@example.com");
@@ -88,6 +89,7 @@ namespace RentCRL.Infrastructure.Tests.Integration.Contracts
             result.Charges.ShouldBe(60m);
             result.Deposit.ShouldBe(800m);
             result.FamilyAllowanceFundAmount.ShouldBe(100m);
+            result.PreviousRents.ShouldBe([previousRent]);
             result.EndDate.ShouldBe(endDate);
             result.Note.ShouldBe("note");
             result.OwnerId.ShouldBe(contract.OwnerId);
@@ -113,7 +115,7 @@ namespace RentCRL.Infrastructure.Tests.Integration.Contracts
             var contract = ContractBuilder.Build().Create();
             await _cosmosDbTestEnvironment.GetEntitiesContainer().CreateItemAsync(contract);
 
-            await _contractRepository.UpdateContractAsync(contract.Id, contract.TenantEmail, 900m, 60m, 800m, 0m, null, string.Empty);
+            await _contractRepository.UpdateContractAsync(contract.Id, contract.TenantEmail, 900m, 60m, 800m, 0m, [], null, string.Empty);
 
             var result = await _contractRepository.GetByIdAsync(contract.Id);
             result.EndDate.ShouldBeNull();

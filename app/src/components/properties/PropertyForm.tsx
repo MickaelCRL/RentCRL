@@ -13,7 +13,7 @@ interface PropertyFormProps {
   onCancel: () => void;
 }
 
-// Shared by the create and edit pages (they previously duplicated ~150 lines).
+// Shared by the create and edit pages
 function PropertyForm({
   initialProperty,
   submitLabel,

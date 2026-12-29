@@ -39,6 +39,17 @@ namespace RentCRL.Infrastructure.Tests.Integration.BankTransfers
         }
 
         [Test]
+        public async Task AllocateAsync_TransferExists_StoresAllocations()
+        {
+            var transfer = await _bankTransferRepository.AddIfNotExistsAsync(CreateTransfer(Guid.NewGuid(), "ccsbtxn_3"));
+            var allocation = new TransferAllocation(Guid.NewGuid(), "2026-04", 600m);
+
+            await _bankTransferRepository.AllocateAsync(transfer.Id, [allocation]);
+
+            (await _bankTransferRepository.GetByIdAsync(transfer.Id)).Allocations.ShouldBe([allocation]);
+        }
+
+        [Test]
         public async Task MarkAsReviewedAsync_TransferExists_IsReviewed()
         {
             var transfer = await _bankTransferRepository.AddIfNotExistsAsync(CreateTransfer(Guid.NewGuid(), "ccsbtxn_2"));

@@ -5,8 +5,7 @@ import EuroOutlinedIcon from "@mui/icons-material/EuroOutlined";
 import ReceiptLongOutlinedIcon from "@mui/icons-material/ReceiptLongOutlined";
 import WarningAmberOutlinedIcon from "@mui/icons-material/WarningAmberOutlined";
 import { Box, Button, IconButton, Tooltip, Typography } from "@mui/material";
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import StatCard from "../components/dashboard/StatCard";
 import RentsTable from "../components/rents/RentsTable";
 import EmptyState from "../components/ui/EmptyState";
@@ -23,7 +22,13 @@ import {
 
 function Rents() {
   const { userContext } = useUserContext();
-  const [period, setPeriod] = useState(() => getPeriod());
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedPeriod = searchParams.get("period") ?? "";
+  const period = /^\d{4}-(0[1-9]|1[0-2])$/.test(requestedPeriod)
+    ? requestedPeriod
+    : getPeriod();
+  const setPeriod = (value: string) =>
+    setSearchParams({ period: value }, { replace: true });
   const { rents, isLoading, isError, mutate } = useOwnerRents(
     userContext?.id,
     period,

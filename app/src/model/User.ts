@@ -1,6 +1,5 @@
 interface User {
   id?: string;
-  auth0Id?: string;
   lastName?: string;
   firstName?: string;
   email?: string;

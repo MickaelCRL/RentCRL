@@ -16,6 +16,8 @@ namespace RentCRL.Domain.Contracts
         public decimal Charges { get; private set; }
         public decimal Deposit { get; private set; }
         public decimal FamilyAllowanceFundAmount { get; private set; }
+        // Rent, charges and housing aid that applied before each change, see RentHistory
+        public List<PreviousRent> PreviousRents { get; private set; } = [];
         public DateTimeOffset StartDate { get; private set; }
         public DateTimeOffset? EndDate { get; private set; }
         public string Note { get; private set; }
@@ -60,12 +62,14 @@ namespace RentCRL.Domain.Contracts
             DateTimeOffset? created,
             DateTimeOffset? modified,
             VirtualIban virtualIban = null,
-            DateTimeOffset? electronicReceiptAcceptedAt = null
+            DateTimeOffset? electronicReceiptAcceptedAt = null,
+            List<PreviousRent> previousRents = null
         ) : base(id, nameof(Contract), created, modified)
         {
             InitializeProperties(ownerId, propertyId, tenantId, tenantEmail, rent, charges, deposit, familyAllowanceFundAmount, startDate, endDate, note);
             VirtualIban = virtualIban;
             ElectronicReceiptAcceptedAt = electronicReceiptAcceptedAt;
+            PreviousRents = previousRents ?? [];
         }
 
         private void InitializeProperties(

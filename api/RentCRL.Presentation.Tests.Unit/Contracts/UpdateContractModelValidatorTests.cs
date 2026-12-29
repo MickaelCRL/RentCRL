@@ -33,6 +33,14 @@ namespace RentCRL.Presentation.Tests.Unit.Contracts
         }
 
         [Test]
+        public void Validate_InvalidAmountsApplyFrom_HasError()
+        {
+            var result = _validator.TestValidate(_model with { AmountsApplyFrom = "05/2026" });
+
+            result.ShouldHaveValidationErrorFor(m => m.AmountsApplyFrom);
+        }
+
+        [Test]
         public void Validate_RentIsZero_HasError()
         {
             var result = _validator.TestValidate(_model with { Rent = 0 });

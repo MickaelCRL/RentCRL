@@ -28,7 +28,7 @@ namespace RentCRL.Domain.Tests.Unit.BankTransfers
             [new TransferAllocation(contract.Id, period, amount)]);
 
         private static RentPayment Payment(Contract contract, int month) => new(
-            Guid.NewGuid(), contract.Id, OwnerId, contract.TenantId!.Value, contract.PropertyId, $"2026-{month:D2}",
+            contract.Id, OwnerId, contract.TenantId!.Value, contract.PropertyId, $"2026-{month:D2}",
             new DateTimeOffset(2026, month, 1, 0, 0, 0, TimeSpan.Zero), new DateTimeOffset(2026, month, 28, 0, 0, 0, TimeSpan.Zero),
             800m, 50m, 200m, new DateTimeOffset(2026, month, 3, 0, 0, 0, TimeSpan.Zero));
 
@@ -213,11 +213,42 @@ namespace RentCRL.Domain.Tests.Unit.BankTransfers
             TransferLabel.ContainsName(label, name).ShouldBe(expected);
         }
 
+        // Transfer amount, then what February and March get
+        [TestCase(300, 300, 0)]
+        [TestCase(1300, 650, 650)]
+        [TestCase(1400, 750, 650)]
+        [TestCase(2000, 850, 850)]
+        public void AllocateToSelectedRents_PayTenantShareOfEachMonthFirst(int amount, int february, int march)
+        {
+            var contract = CreateContract();
+            var transfer = new BankTransfer(OwnerId, contract.Id, BankTransferSource.Tenant, "ccsbtxn_review", amount, null, null, null, IbanCreatedAt, []);
+            SelectedRent[] rents = [new(contract.Id, new RentPeriod(2026, 3)), new(contract.Id, new RentPeriod(2026, 2))];
+
+            var result = TransferAllocator.AllocateToSelectedRents(transfer, [contract], rents, []);
+
+            result.Where(a => a.Period == "2026-02").Sum(a => a.Amount).ShouldBe(february);
+            result.Where(a => a.Period == "2026-03").Sum(a => a.Amount).ShouldBe(march);
+            result.ShouldAllBe(a => a.Amount > 0);
+        }
+
+        [Test]
+        public void AllocateToSelectedRents_HousingAidHigherThanExpected_CompleteTheRent()
+        {
+            var contract = CreateContract();
+            var transfer = new BankTransfer(OwnerId, null, BankTransferSource.FamilyAllowanceFund, "ccsbtxn_review", 230m, null, null, null, IbanCreatedAt, []);
+
+            var result = TransferAllocator.AllocateToSelectedRents(transfer, [contract], [new(contract.Id, new RentPeriod(2026, 2))], [Transfer(contract, "2026-02", 630m)]);
+
+            result.ShouldBe([new TransferAllocation(contract.Id, "2026-02", 220m)]);
+        }
+
         [TestCase(650, 200, 200)]
         [TestCase(850, 0, 0)]
         [TestCase(650, 0, null)]
         [TestCase(300, 200, null)]
         [TestCase(0, 200, null)]
+        [TestCase(670, 180, 180)]
+        [TestCase(700, 200, 200)]
         public void GetSettledHousingAid_ReturnAidOnceEverythingIsReceived(int tenantAmount, int housingAid, int? expected)
         {
             var due = RentCalculator.ComputeDue(CreateContract(), new RentPeriod(2026, 2));

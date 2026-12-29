@@ -118,10 +118,10 @@ namespace RentCRL.Infrastructure.Contracts
             return response;
         }
 
-        public async Task<Contract> UpdateContractAsync(Guid contractId, string tenantEmail, decimal rent, decimal charges, decimal deposit, decimal familyAllowanceFundAmount, DateTimeOffset? endDate, string note)
+        public async Task<Contract> UpdateContractAsync(Guid contractId, string tenantEmail, decimal rent, decimal charges, decimal deposit, decimal familyAllowanceFundAmount, List<PreviousRent> previousRents, DateTimeOffset? endDate, string note)
         {
             var stringId = contractId.ToString();
-            // Set instead of Replace: contracts created before charges existed have no "/Charges" path
+            // Set instead of Replace: contracts created before charges or rent changes existed have no such paths
             var patchOperations = new List<PatchOperation>
             {
                 PatchOperation.Set("/TenantEmail", tenantEmail),
@@ -129,6 +129,7 @@ namespace RentCRL.Infrastructure.Contracts
                 PatchOperation.Set("/Charges", charges),
                 PatchOperation.Set("/Deposit", deposit),
                 PatchOperation.Set("/FamilyAllowanceFundAmount", familyAllowanceFundAmount),
+                PatchOperation.Set("/PreviousRents", previousRents),
                 PatchOperation.Set("/EndDate", endDate),
                 PatchOperation.Set("/Note", note),
             };

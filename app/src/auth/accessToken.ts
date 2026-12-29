@@ -1,6 +1,4 @@
-// Bridges the Auth0Provider token to code outside React (the axios instance).
-// Previously api.ts created a second Auth0Client, duplicating the provider
-// configuration and relying on an undeclared dependency.
+// Bridges the Auth0Provider token to code outside React (the axios instance)
 
 type AccessTokenGetter = () => Promise<string>;
 

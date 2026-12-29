@@ -36,7 +36,7 @@ namespace RentCRL.Infrastructure.Base
             var stringId = id.ToString();
             try
             {
-                var response = await GetContainer().DeleteItemAsync<TEntity>(stringId, new PartitionKey(stringId));
+                await GetContainer().DeleteItemAsync<TEntity>(stringId, new PartitionKey(stringId));
             }
             catch (CosmosException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
             {
@@ -54,8 +54,20 @@ namespace RentCRL.Infrastructure.Base
                              .Where(e => e.Id == id)
                              .ToFeedIterator();
 
-            var response = await feedIterator.ReadNextAsync();
-            return response.SingleOrDefault();
+            return await ReadSingleOrDefaultAsync(feedIterator);
+        }
+
+        // Cosmos may return empty pages before the one holding the result
+        protected static async Task<TEntity> ReadSingleOrDefaultAsync(FeedIterator<TEntity> feedIterator)
+        {
+            while (feedIterator.HasMoreResults)
+            {
+                var response = await feedIterator.ReadNextAsync();
+                if (response.Count > 0)
+                    return response.Single();
+            }
+
+            return null;
         }
     }
 }

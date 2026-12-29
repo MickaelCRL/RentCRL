@@ -10,7 +10,6 @@ namespace RentCRL.Application.Rents
 {
     public class RentService : IRentService
     {
-        private readonly IGuidProvider _guidProvider;
         private readonly IDateTimeProvider _dateTimeProvider;
         private readonly IContractRepository _contractRepository;
         private readonly IRentPaymentRepository _rentPaymentRepository;
@@ -19,7 +18,6 @@ namespace RentCRL.Application.Rents
         private readonly IBankTransferRepository _bankTransferRepository;
 
         public RentService(
-            IGuidProvider guidProvider,
             IDateTimeProvider dateTimeProvider,
             IContractRepository contractRepository,
             IRentPaymentRepository rentPaymentRepository,
@@ -28,7 +26,6 @@ namespace RentCRL.Application.Rents
             IBankTransferRepository bankTransferRepository
         )
         {
-            _guidProvider = guidProvider;
             _dateTimeProvider = dateTimeProvider;
             _contractRepository = contractRepository;
             _rentPaymentRepository = rentPaymentRepository;
@@ -74,6 +71,42 @@ namespace RentCRL.Application.Rents
                 .ToList();
         }
 
+        public async Task<Result<List<RentLine>>> GetOwnerUnpaidRentsAsync(Guid ownerId)
+        {
+            var contracts = (await _contractRepository.GetContractsByOwnerIdAsync(ownerId) ?? [])
+                .Where(c => c.TenantId.HasValue)
+                .ToList();
+
+            if (contracts.Count == 0)
+                return new List<RentLine>();
+
+            var payments = await _rentPaymentRepository.GetByOwnerIdAsync(ownerId) ?? [];
+            var paidRents = payments.Select(p => (p.ContractId, p.Period)).ToHashSet();
+
+            var properties = await _propertyRepository.GetPropertiesByOwnerIdAsync(ownerId) ?? [];
+            var tenantIds = contracts.Select(c => c.TenantId!.Value).Distinct().ToList();
+            var tenants = await _tenantRepository.GetByIdsAsync(tenantIds) ?? [];
+
+            var transfers = await _bankTransferRepository.GetByOwnerIdAsync(ownerId) ?? [];
+            var today = FrenchCalendar.Today(_dateTimeProvider);
+            var lines = new List<RentLine>();
+
+            foreach (var contract in contracts)
+            {
+                var property = properties.FirstOrDefault(p => p.Id == contract.PropertyId);
+                var tenant = tenants.FirstOrDefault(t => t.Id == contract.TenantId);
+
+                lines.AddRange(GetTrackedPeriods(contract, today)
+                    .Where(period => !paidRents.Contains((contract.Id, period.ToString())))
+                    .Select(period => ToRentLine(contract, property, tenant, period, today, transfers)));
+            }
+
+            return lines
+                .OrderBy(line => line.Period)
+                .ThenBy(line => line.PropertyName)
+                .ToList();
+        }
+
         public async Task<Result<RentPayment>> RecordRentPaymentAsync(
             Guid ownerId,
             Guid contractId,
@@ -110,7 +143,6 @@ namespace RentCRL.Application.Rents
                 return RentPaymentErrors.InvalidFamilyAllowanceFundAmount;
 
             var rentPayment = new RentPayment(
-                _guidProvider.NewGuid(),
                 contract.Id,
                 contract.OwnerId,
                 contract.TenantId.Value,
@@ -124,7 +156,11 @@ namespace RentCRL.Application.Rents
                 paidAt
             );
 
-            return await _rentPaymentRepository.AddAsync(rentPayment);
+            var recordedPayment = await _rentPaymentRepository.AddIfNotExistsAsync(rentPayment);
+            if (recordedPayment == null)
+                return RentPaymentErrors.RentAlreadyPaid;
+
+            return recordedPayment;
         }
 
         public async Task<Result> DeleteRentPaymentAsync(Guid ownerId, Guid rentPaymentId)
@@ -221,6 +257,23 @@ namespace RentCRL.Application.Rents
                 tenantAmount,
                 housingAid
             );
+        }
+
+        // The months before the lease was entered in RentCRL were paid outside of it: they are not reported as unpaid
+        private static List<RentPeriod> GetTrackedPeriods(Contract contract, DateOnly today)
+        {
+            var start = DateOnly.FromDateTime(contract.StartDate.Date);
+            var created = contract.Created.HasValue ? FrenchCalendar.ToFrenchDate(contract.Created.Value) : start;
+            var last = RentPeriod.From(today).Next();
+
+            var periods = new List<RentPeriod>();
+            for (var period = RentPeriod.From(created > start ? created : start); period.FirstDay <= last.FirstDay; period = period.Next())
+            {
+                if (RentCalculator.IsActiveDuring(contract, period))
+                    periods.Add(period);
+            }
+
+            return periods;
         }
 
         private static DateTimeOffset ToUtcMidnight(DateOnly date)

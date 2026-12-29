@@ -48,6 +48,18 @@ namespace RentCRL.Infrastructure.BankTransfers
             }
         }
 
+        public async Task<BankTransfer> AllocateAsync(Guid bankTransferId, List<TransferAllocation> allocations)
+        {
+            var stringId = bankTransferId.ToString();
+            var response = await GetContainer().PatchItemAsync<BankTransfer>(
+                id: stringId,
+                partitionKey: new PartitionKey(stringId),
+                [PatchOperation.Set("/Allocations", allocations)]
+            );
+
+            return response;
+        }
+
         public async Task<BankTransfer> MarkAsReviewedAsync(Guid bankTransferId)
         {
             var stringId = bankTransferId.ToString();

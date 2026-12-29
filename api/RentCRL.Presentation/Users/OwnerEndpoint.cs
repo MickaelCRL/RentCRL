@@ -4,7 +4,6 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using RentCRL.Application.Users;
-using RentCRL.Domain;
 using RentCRL.Domain.Users;
 using RentCRL.Presentation.Addresses;
 using System.Security.Claims;
@@ -87,27 +86,24 @@ namespace RentCRL.Presentation.Users
             return Results.Problem(statusCode: StatusCodes.Status500InternalServerError);
         }
 
-        internal static async Task<IResult> CreateOwner([FromBody] OwnerModel ownerModel, IOwnerService ownerService, IValidator<OwnerModel> validator)
+        internal static async Task<IResult> CreateOwner([FromBody] OwnerModel ownerModel, IOwnerService ownerService, IValidator<OwnerModel> validator, ClaimsPrincipal user)
         {
             var validationResult = validator.Validate(ownerModel);
             if (!validationResult.IsValid)
                 return Results.ValidationProblem(validationResult.ToDictionary());
 
-            var domainAddress = new Address(
-                ownerModel.Address.Line1,
-                ownerModel.Address.Line2,
-                ownerModel.Address.PostalCode,
-                ownerModel.Address.City,
-                ownerModel.Address.Country
-            );
+            var email = user.GetEmail();
+            var auth0Id = user.GetAuth0Id();
+            if (string.IsNullOrEmpty(email) || string.IsNullOrEmpty(auth0Id))
+                return Results.Unauthorized();
 
             var result = await ownerService.CreateOwnerAsync(
-                ownerModel.Auth0Id,
+                auth0Id,
                 ownerModel.FirstName,
                 ownerModel.LastName,
-                ownerModel.Email,
+                email,
                 ownerModel.PhoneNumber,
-                domainAddress,
+                ownerModel.Address.ToAddress(),
                 ownerModel.CompanyName,
                 ownerModel.Siren,
                 ownerModel.TradeRegisterCity

@@ -35,12 +35,6 @@ namespace RentCRL.Tests.Utils
             return GetBuilder();
         }
 
-        public TBuilder WithAuth0Id(string auth0Id)
-        {
-            _auth0Id = auth0Id;
-            return GetBuilder();
-        }
-
         public TBuilder WithFirstName(string firstName)
         {
             _firstName = firstName;
@@ -57,11 +51,6 @@ namespace RentCRL.Tests.Utils
         { 
             _email = email;
             return GetBuilder();
-        }
-
-        public TBuilder WithPhoneNumber(string phoneNumber) { 
-            _phoneNumber = phoneNumber; 
-            return GetBuilder(); 
         }
 
         public TBuilder WithUsertype(string userType) 

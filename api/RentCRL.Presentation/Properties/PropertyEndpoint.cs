@@ -99,8 +99,8 @@ namespace RentCRL.Presentation.Properties
             ClaimsPrincipal user
         )
         {
-            var IsOwnerEmailValid = await user.IsOwnerEmailMatchingAsync(ownerId, ownerService);
-            if (!IsOwnerEmailValid)
+            var isOwnerEmailValid = await user.IsOwnerEmailMatchingAsync(ownerId, ownerService);
+            if (!isOwnerEmailValid)
                 return Results.Unauthorized();
 
             var result = await propertyService.GetPropertyByIdAsync(propertyId);
@@ -128,8 +128,8 @@ namespace RentCRL.Presentation.Properties
             ClaimsPrincipal user
         )
         {
-            var IsOwnerEmailValid = await user.IsOwnerEmailMatchingAsync(ownerId, ownerService);
-            if (!IsOwnerEmailValid)
+            var isOwnerEmailValid = await user.IsOwnerEmailMatchingAsync(ownerId, ownerService);
+            if (!isOwnerEmailValid)
                 return Results.Unauthorized();
 
             var propertyResult = await propertyService.GetPropertyByIdAsync(propertyId);
@@ -163,8 +163,8 @@ namespace RentCRL.Presentation.Properties
             ClaimsPrincipal user
         )
         {
-            var IsOwnerEmailValid = await user.IsOwnerEmailMatchingAsync(ownerId, ownerService);
-            if (!IsOwnerEmailValid)
+            var isOwnerEmailValid = await user.IsOwnerEmailMatchingAsync(ownerId, ownerService);
+            if (!isOwnerEmailValid)
                 return Results.Unauthorized();
 
             var result = await propertyService.GetPropertiesByOwnerIdAsync(ownerId);
@@ -191,8 +191,8 @@ namespace RentCRL.Presentation.Properties
             if (!validationResult.IsValid)
                 return Results.ValidationProblem(validationResult.ToDictionary());
 
-            var IsOwnerEmailValid = await user.IsOwnerEmailMatchingAsync(ownerId, ownerService);
-            if (!IsOwnerEmailValid)
+            var isOwnerEmailValid = await user.IsOwnerEmailMatchingAsync(ownerId, ownerService);
+            if (!isOwnerEmailValid)
                 return Results.Unauthorized();
 
             var result = await propertyService.CreatePropertyAsync(

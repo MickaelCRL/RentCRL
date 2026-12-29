@@ -16,7 +16,7 @@ namespace RentCRL.Domain.Users
             InitializeProperties(auth0Id, firstName, lastName, email, phoneNumber, entityType);
         }
 
-        // Contructor for database
+        // Constructor for database
         [JsonConstructor]
         public User(
             Guid id,

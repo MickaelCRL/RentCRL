@@ -1,14 +1,13 @@
-using RentCRL.Presentation.Rents;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.IdentityModel.Tokens;
+using RentCRL.Infrastructure.Database;
 using RentCRL.Presentation.BankTransfers;
 using RentCRL.Presentation.Contracts;
 using RentCRL.Presentation.Invitations;
 using RentCRL.Presentation.PaymentAccounts;
 using RentCRL.Presentation.Properties;
+using RentCRL.Presentation.Rents;
 using RentCRL.Presentation.Users;
-using RentCRL.Web;
 using RentCRL.Web.DependencyInjection;
 using Scalar.AspNetCore;
 using Serilog;
@@ -49,22 +48,13 @@ builder.Services.AddAuthentication(options =>
     };
 });
 
-builder.Services.AddAuthorization(options =>
-    {
-        options.AddPolicy("read:messages", policy => policy.Requirements.Add(new
-        HasScopeRequirement("read:messages", domain)));
-    }
-    );
+builder.Services.AddAuthorization();
 
 builder.Services.ConfigureHttpJsonOptions(options =>
 {
     options.SerializerOptions.PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase;
 });
 
-builder.Services.AddSingleton<IAuthorizationHandler, HasScopeHandler>();
-
-// Add services to the container.
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
 
 builder.RegisterInfrastructureServices();
@@ -80,21 +70,11 @@ cosmosDbService.EnsureDatabaseAndContainerExistAsync()
 
 app.MapGet("/", () => Results.Ok("OK"));
 
-
-// Configure the HTTP request pipeline.
-if (app.Environment.IsDevelopment())
+if (app.Environment.IsDevelopment() || app.Environment.IsStaging())
 {
     app.MapOpenApi();
     app.MapScalarApiReference();
 }
-
-if (app.Environment.IsStaging())
-{
-    app.MapOpenApi();
-    app.MapScalarApiReference();
-}
-
-//app.UseHttpsRedirection();
 
 app.UseCors(MyAllowSpecificOrigins);
 

@@ -25,6 +25,10 @@ namespace RentCRL.Domain.BankTransfers
         [JsonIgnore]
         public bool NeedsReview => Allocations.Count == 0 && !IsReviewed;
 
+        // Money above the rents it pays
+        [JsonIgnore]
+        public decimal UnallocatedAmount => Allocations.Count == 0 ? 0 : Amount - Allocations.Sum(a => a.Amount);
+
         public BankTransfer(
             Guid ownerId,
             Guid? contractId,

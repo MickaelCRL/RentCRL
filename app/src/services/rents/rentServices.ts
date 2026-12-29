@@ -19,6 +19,13 @@ export async function getOwnerRentsAsync(
   return response.data;
 }
 
+export async function getOwnerUnpaidRentsAsync(
+  ownerId: string,
+): Promise<RentLine[]> {
+  const response = await api.get<RentLine[]>(`/owners/${ownerId}/rents/unpaid`);
+  return response.data;
+}
+
 export async function recordRentPaymentAsync(
   ownerId: string,
   contractId: string,

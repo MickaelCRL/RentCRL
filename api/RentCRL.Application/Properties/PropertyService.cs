@@ -31,14 +31,11 @@ namespace RentCRL.Application.Properties
 
         public async Task<Result<Property>> UpdatePropertyAsync(Guid propertyId, string name, decimal surface, string status, Address address)
         {
-            var property = await GetPropertyByIdAsync(propertyId);
-            if (property != null) 
-            {
-                var result = await _propertyRepository.UpdatePropertyAsync(propertyId, name, surface, status, address);
-                return result;
-            }
-            
-            return property;
+            var property = await _propertyRepository.GetByIdAsync(propertyId);
+            if (property == null)
+                return PropertyErrors.CouldNotFoundPropertyById;
+
+            return await _propertyRepository.UpdatePropertyAsync(propertyId, name, surface, status, address);
         }
 
         public async Task<Result<Property>> GetPropertyByIdAsync(Guid propertyId)

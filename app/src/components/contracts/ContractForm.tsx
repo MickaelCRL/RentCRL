@@ -3,6 +3,7 @@ import { useState } from "react";
 import Contract from "../../model/Contract";
 import Property from "../../model/Property";
 import { getDay } from "../../utils/contracts";
+import { formatPeriod, getPeriod } from "../../utils/format";
 import { FormCard, FormRow, FormSection } from "../ui/FormCard";
 
 interface ContractFormProps {
@@ -47,6 +48,14 @@ function getInitialValues(
   };
 }
 
+// One year back to correct a mistake, one year ahead to plan a change
+function getApplyFromOptions(contract: Contract) {
+  const startPeriod = getDay(contract.startDate).slice(0, 7);
+  const periods = Array.from({ length: 25 }, (_, i) => getPeriod(i - 12));
+  if (contract.amountsApplyFrom) periods.push(contract.amountsApplyFrom);
+  return [...new Set(periods)].filter((p) => p >= startPeriod).sort();
+}
+
 const euroAdornment = {
   input: { endAdornment: <InputAdornment position="end">€</InputAdornment> },
   htmlInput: { min: 0, step: "0.01" },
@@ -63,6 +72,7 @@ export default function ContractForm({
   const [values, setValues] = useState<ContractFormValues>(() =>
     getInitialValues(properties, initialContract),
   );
+  const [chosenApplyFrom, setChosenApplyFrom] = useState<string>();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const isEditing = !!initialContract;
   const hasTenant = !!initialContract?.tenantId;
@@ -71,6 +81,25 @@ export default function ContractForm({
     const { name, value } = e.target;
     setValues((previous) => ({ ...previous, [name]: value }));
   };
+
+  const areAmountsChanged =
+    isEditing &&
+    (Number(values.rent) !== (initialContract.rent ?? 0) ||
+      Number(values.charges || 0) !== (initialContract.charges ?? 0) ||
+      Number(values.familyAllowanceFundAmount || 0) !==
+        (initialContract.familyAllowanceFundAmount ?? 0));
+  const lastChange = initialContract?.amountsApplyFrom ?? "";
+  const currentPeriod = getPeriod();
+  const applyFromOptions = initialContract
+    ? getApplyFromOptions(initialContract)
+    : [];
+  // New amounts never change the past unless the owner chooses an earlier month
+  const defaultApplyFrom =
+    lastChange > currentPeriod || (lastChange && !areAmountsChanged)
+      ? lastChange
+      : (applyFromOptions.find((p) => p >= currentPeriod) ?? currentPeriod);
+  const applyFrom = chosenApplyFrom ?? defaultApplyFrom;
+  const isApplyFromVisible = areAmountsChanged || !!lastChange;
 
   const isEndDateInvalid =
     !!values.endDate &&
@@ -97,6 +126,7 @@ export default function ContractForm({
         familyAllowanceFundAmount: Number(
           values.familyAllowanceFundAmount || 0,
         ),
+        amountsApplyFrom: isApplyFromVisible ? applyFrom : undefined,
         startDate: values.startDate,
         endDate: values.endDate || undefined,
         note: values.note.trim(),
@@ -147,13 +177,6 @@ export default function ContractForm({
       </FormSection>
 
       <FormSection title="Montants">
-        {isEditing && (
-          <Alert severity="info">
-            Les nouveaux montants s'appliquent à tous les mois qui ne sont pas
-            encore marqués payés, y compris les mois passés. Les quittances déjà
-            délivrées ne changent pas.
-          </Alert>
-        )}
         <FormRow>
           <TextField
             label="Loyer hors charges"
@@ -193,6 +216,26 @@ export default function ContractForm({
             slotProps={euroAdornment}
           />
         </FormRow>
+        {isApplyFromVisible && (
+          <>
+            <TextField
+              select
+              label="Loyer, charges et CAF applicables à partir de"
+              value={applyFrom}
+              onChange={(e) => setChosenApplyFrom(e.target.value)}
+            >
+              {applyFromOptions.map((period) => (
+                <MenuItem key={period} value={period}>
+                  {formatPeriod(period)}
+                </MenuItem>
+              ))}
+            </TextField>
+            <Alert severity="info">
+              Les mois précédents gardent les anciens montants. Les loyers déjà
+              payés et leurs quittances ne changent pas.
+            </Alert>
+          </>
+        )}
       </FormSection>
 
       <FormSection title="Durée du bail">

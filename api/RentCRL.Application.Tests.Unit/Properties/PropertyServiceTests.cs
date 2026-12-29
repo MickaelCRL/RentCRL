@@ -110,6 +110,19 @@ namespace RentCRL.Application.Tests.Unit.Properties
         }
 
         [Test, AutoData]
+        public async Task UpdatePropertyAsync_PropertyNotExist_ReturnFailure(Guid id, string name, decimal surface, string status, Address address)
+        {
+            _propertyRepositoryMock
+               .Setup(r => r.GetByIdAsync(id))
+               .ReturnsAsync((Property) null);
+
+            var response = await _propertyService.UpdatePropertyAsync(id, name, surface, status, address);
+
+            response.Error.ShouldBe(PropertyErrors.CouldNotFoundPropertyById);
+            _propertyRepositoryMock.Verify(r => r.UpdatePropertyAsync(id, name, surface, status, address), Times.Never);
+        }
+
+        [Test, AutoData]
         public async Task GetPropertiesByOwnerIdAsync_PropertyExist_ReturnProperty(Guid ownerId)
         {
             var property = PropertyBuilder

@@ -43,7 +43,7 @@ namespace RentCRL.Web.DependencyInjection
             AddPaymentAccountProvider(builder);
         }
 
-        public static void AddPaymentAccountProvider(WebApplicationBuilder builder)
+        private static void AddPaymentAccountProvider(WebApplicationBuilder builder)
         {
             var stripeSettings = builder.Configuration.GetSection(nameof(StripeSettings)).Get<StripeSettings>() ?? new StripeSettings();
 
@@ -51,7 +51,7 @@ namespace RentCRL.Web.DependencyInjection
             builder.Services.AddSingleton<IPaymentAccountProvider, StripePaymentAccountProvider>();
         }
 
-        public static void AddEmailService(WebApplicationBuilder builder)
+        private static void AddEmailService(WebApplicationBuilder builder)
         {
             var brevoSettings = builder.Configuration.GetSection(nameof(BrevoSettings)).Get<BrevoSettings>() ?? new BrevoSettings();
 
@@ -59,7 +59,7 @@ namespace RentCRL.Web.DependencyInjection
             builder.Services.AddHttpClient<IEmailService, BrevoEmailService>();
         }
 
-        public static void AddDatabaseConnection(WebApplicationBuilder builder)
+        private static void AddDatabaseConnection(WebApplicationBuilder builder)
         {
             var cosmosDbSettingsSection = builder.Configuration.GetSection(nameof(CosmosDbSettings));
             var cosmosDbSettings = cosmosDbSettingsSection.Get<CosmosDbSettings>();

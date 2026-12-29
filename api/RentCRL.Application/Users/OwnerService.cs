@@ -9,17 +9,20 @@ namespace RentCRL.Application.Users
     {
         private readonly IGuidProvider _guidProvider;
         private readonly IOwnerRepository _ownerRepository;
+        private readonly IUserRepository _userRepository;
 
-        public OwnerService(IGuidProvider guidProvider, IOwnerRepository ownerRepository)
+        public OwnerService(IGuidProvider guidProvider, IOwnerRepository ownerRepository, IUserRepository userRepository)
         {
             _guidProvider = guidProvider;
             _ownerRepository = ownerRepository;
+            _userRepository = userRepository;
         }
 
         public async Task<Result<Owner>> CreateOwnerAsync(string auth0Id, string firstName, string lastName, string email, string phoneNumber, Address address, string companyName, string siren, string tradeRegisterCity)
         {
-            var owner = await _ownerRepository.GetByEmailAsync(email);
-            if (owner != null)
+            // An email belongs to a single account, owner or tenant
+            var user = await _userRepository.GetByEmailAsync(email);
+            if (user != null)
                 return UserErrors.EmailAlreadyExists;
 
             var newOwner = new Owner(_guidProvider.NewGuid(), auth0Id, firstName, lastName, email, phoneNumber, address, companyName, siren, tradeRegisterCity);

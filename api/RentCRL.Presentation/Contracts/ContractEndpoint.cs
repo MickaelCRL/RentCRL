@@ -10,6 +10,7 @@ using RentCRL.Application.PaymentAccounts;
 using RentCRL.Application.Properties;
 using RentCRL.Application.Users;
 using RentCRL.Domain.Contracts;
+using RentCRL.Domain.RentPayments;
 using RentCRL.Presentation.Users;
 using System.Security.Claims;
 
@@ -195,6 +196,8 @@ namespace RentCRL.Presentation.Contracts
                 return Results.Problem(statusCode: StatusCodes.Status500InternalServerError);
             }
 
+            RentPeriod.TryParse(contractModel.AmountsApplyFrom, out var amountsApplyFrom);
+
             var result = await contractService.UpdateContractAsync(
                 contractId,
                 contractModel.TenantEmail,
@@ -202,6 +205,7 @@ namespace RentCRL.Presentation.Contracts
                 contractModel.Charges,
                 contractModel.Deposit,
                 contractModel.FamilyAllowanceFundAmount,
+                amountsApplyFrom,
                 contractModel.EndDate,
                 contractModel.Note ?? string.Empty
             );
@@ -308,7 +312,6 @@ namespace RentCRL.Presentation.Contracts
             var result = await contractService.CreateContractAsync(
                 ownerId,
                 contractModel.PropertyId,
-                contractModel.TenantId,
                 contractModel.TenantEmail,
                 contractModel.Rent,
                 contractModel.Charges,

@@ -1,5 +1,7 @@
 ﻿using Newtonsoft.Json;
 using RentCRL.Domain.Base;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace RentCRL.Domain.RentPayments
 {
@@ -31,7 +33,6 @@ namespace RentCRL.Domain.RentPayments
         public decimal TenantAmount => Total - FamilyAllowanceFundAmount;
 
         public RentPayment(
-            Guid id,
             Guid contractId,
             Guid ownerId,
             Guid tenantId,
@@ -43,7 +44,7 @@ namespace RentCRL.Domain.RentPayments
             decimal charges,
             decimal familyAllowanceFundAmount,
             DateTimeOffset paidAt
-        ) : base(id, nameof(RentPayment))
+        ) : base(CreateId(contractId, period), nameof(RentPayment))
         {
             InitializeProperties(contractId, ownerId, tenantId, propertyId, period, occupancyStart, occupancyEnd, rent, charges, familyAllowanceFundAmount, paidAt);
         }
@@ -71,6 +72,13 @@ namespace RentCRL.Domain.RentPayments
             InitializeProperties(contractId, ownerId, tenantId, propertyId, period, occupancyStart, occupancyEnd, rent, charges, familyAllowanceFundAmount, paidAt);
             ReceiptDeliveredAt = receiptDeliveredAt;
             ReceiptEmailedAt = receiptEmailedAt;
+        }
+
+        // Derived from the contract and the month: the database itself refuses to record the same rent twice
+        public static Guid CreateId(Guid contractId, string period)
+        {
+            var hash = SHA256.HashData(Encoding.UTF8.GetBytes($"{contractId}/{period}"));
+            return new Guid(hash.AsSpan(0, 16));
         }
 
         private void InitializeProperties(

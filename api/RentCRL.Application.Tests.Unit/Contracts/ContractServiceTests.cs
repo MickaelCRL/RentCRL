@@ -33,6 +33,7 @@ namespace RentCRL.Application.Tests.Unit.Contracts
             _rentPaymentRepositoryMock = new Mock<IRentPaymentRepository>();
             _bankTransferRepositoryMock = new Mock<IBankTransferRepository>();
             _dateTimeProviderMock = new Mock<IDateTimeProvider>();
+            _dateTimeProviderMock.Setup(p => p.UtcNow).Returns(new DateTimeOffset(2026, 3, 10, 9, 0, 0, TimeSpan.Zero));
             _contractService = new ContractService(
                 _guidProviderMock.Object,
                 _contractRepositoryMock.Object,
@@ -69,7 +70,7 @@ namespace RentCRL.Application.Tests.Unit.Contracts
                 .Create();
 
             var rentPayment = new RentPayment(
-                Guid.NewGuid(), id, contract.OwnerId, Guid.NewGuid(), contract.PropertyId, "2026-03",
+                id, contract.OwnerId, Guid.NewGuid(), contract.PropertyId, "2026-03",
                 new DateTimeOffset(2026, 3, 1, 0, 0, 0, TimeSpan.Zero),
                 new DateTimeOffset(2026, 3, 31, 0, 0, 0, TimeSpan.Zero),
                 800m, 50m, 0m, new DateTimeOffset(2026, 3, 3, 0, 0, 0, TimeSpan.Zero)
@@ -154,7 +155,7 @@ namespace RentCRL.Application.Tests.Unit.Contracts
 
         [Test, AutoData]
         public async Task CreateContractAsync_ContractNotExist_CreateContract(
-            Guid id, Guid ownerId, Guid propertyId, Guid? tenantId, string tenantEmail,
+            Guid id, Guid ownerId, Guid propertyId, string tenantEmail,
             decimal deposit, decimal familyAllowanceFundAmount, string note)
         {
             // Arrange
@@ -174,14 +175,14 @@ namespace RentCRL.Application.Tests.Unit.Contracts
                 .ReturnsAsync(() => contractCreated!);
 
             // Act
-            await _contractService.CreateContractAsync(ownerId, propertyId, tenantId, tenantEmail, rent, charges, deposit, familyAllowanceFundAmount, startDate, endDate, note);
+            await _contractService.CreateContractAsync(ownerId, propertyId, tenantEmail, rent, charges, deposit, familyAllowanceFundAmount, startDate, endDate, note);
 
             // Assert
             contractCreated.ShouldNotBeNull();
             contractCreated.Id.ShouldBe(id);
             contractCreated.OwnerId.ShouldBe(ownerId);
             contractCreated.PropertyId.ShouldBe(propertyId);
-            contractCreated.TenantId.ShouldBe(tenantId);
+            contractCreated.TenantId.ShouldBeNull();
             contractCreated.TenantEmail.ShouldBe(tenantEmail);
             contractCreated.Rent.ShouldBe(rent);
             contractCreated.Charges.ShouldBe(charges);
@@ -341,10 +342,10 @@ namespace RentCRL.Application.Tests.Unit.Contracts
             var updatedContract = ContractBuilder.Build().Create();
 
             _contractRepositoryMock
-                .Setup(r => r.UpdateContractAsync(contract.Id, contract.TenantEmail, 900m, 60m, 800m, 100m, endDate, "note"))
+                .Setup(r => r.UpdateContractAsync(contract.Id, contract.TenantEmail, 900m, 60m, 800m, 100m, It.IsAny<List<PreviousRent>>(), endDate, "note"))
                 .ReturnsAsync(updatedContract);
 
-            var response = await _contractService.UpdateContractAsync(contract.Id, contract.TenantEmail, 900m, 60m, 800m, 100m, endDate, "note");
+            var response = await _contractService.UpdateContractAsync(contract.Id, contract.TenantEmail, 900m, 60m, 800m, 100m, null, endDate, "note");
 
             response.IsSuccess.ShouldBeTrue();
             response.Value.ShouldBe(updatedContract);
@@ -357,7 +358,7 @@ namespace RentCRL.Application.Tests.Unit.Contracts
                 .Setup(r => r.GetByIdAsync(id))
                 .ReturnsAsync((Contract)null!);
 
-            var response = await _contractService.UpdateContractAsync(id, "tenant@example.com", 900m, 60m, 800m, 0m, null, "note");
+            var response = await _contractService.UpdateContractAsync(id, "tenant@example.com", 900m, 60m, 800m, 0m, null, null, "note");
 
             response.Error.ShouldBe(ContractErrors.CouldNotFoundContractById);
         }
@@ -367,10 +368,10 @@ namespace RentCRL.Application.Tests.Unit.Contracts
         {
             var contract = SetupContract(tenantId: null);
 
-            var response = await _contractService.UpdateContractAsync(contract.Id, "new@example.com", 900m, 60m, 800m, 0m, null, "note");
+            var response = await _contractService.UpdateContractAsync(contract.Id, "new@example.com", 900m, 60m, 800m, 0m, null, null, "note");
 
             response.IsSuccess.ShouldBeTrue();
-            _contractRepositoryMock.Verify(r => r.UpdateContractAsync(contract.Id, "new@example.com", 900m, 60m, 800m, 0m, null, "note"), Times.Once);
+            _contractRepositoryMock.Verify(r => r.UpdateContractAsync(contract.Id, "new@example.com", 900m, 60m, 800m, 0m, It.IsAny<List<PreviousRent>>(), null, "note"), Times.Once);
         }
 
         [Test]
@@ -378,7 +379,7 @@ namespace RentCRL.Application.Tests.Unit.Contracts
         {
             var contract = SetupContract(tenantId: Guid.NewGuid());
 
-            var response = await _contractService.UpdateContractAsync(contract.Id, "new@example.com", 900m, 60m, 800m, 0m, null, "note");
+            var response = await _contractService.UpdateContractAsync(contract.Id, "new@example.com", 900m, 60m, 800m, 0m, null, null, "note");
 
             response.Error.ShouldBe(ContractErrors.TenantAlreadyAssigned);
             VerifyContractNotUpdated();
@@ -389,7 +390,7 @@ namespace RentCRL.Application.Tests.Unit.Contracts
         {
             var contract = SetupContract(tenantId: Guid.NewGuid());
 
-            var response = await _contractService.UpdateContractAsync(contract.Id, contract.TenantEmail, 900m, 60m, 800m, 0m, contract.StartDate, "note");
+            var response = await _contractService.UpdateContractAsync(contract.Id, contract.TenantEmail, 900m, 60m, 800m, 0m, null, contract.StartDate, "note");
 
             response.Error.ShouldBe(ContractErrors.EndDateBeforeStartDate);
             VerifyContractNotUpdated();
@@ -402,7 +403,7 @@ namespace RentCRL.Application.Tests.Unit.Contracts
             SetupMarchRentPayment(contract);
             var endDate = new DateTimeOffset(2026, 3, 30, 0, 0, 0, TimeSpan.Zero);
 
-            var response = await _contractService.UpdateContractAsync(contract.Id, contract.TenantEmail, 900m, 60m, 800m, 0m, endDate, "note");
+            var response = await _contractService.UpdateContractAsync(contract.Id, contract.TenantEmail, 900m, 60m, 800m, 0m, null, endDate, "note");
 
             response.Error.ShouldBe(ContractErrors.ContractHasRentPaymentsAfterEndDate);
             VerifyContractNotUpdated();
@@ -417,9 +418,9 @@ namespace RentCRL.Application.Tests.Unit.Contracts
             SetupTransfer(contract, contract.Id, 10000m);
             var endDate = new DateTimeOffset(2026, 3, 30, 0, 0, 0, TimeSpan.Zero);
 
-            await _contractService.UpdateContractAsync(contract.Id, contract.TenantEmail, 900m, 60m, 800m, 0m, endDate, "note");
+            await _contractService.UpdateContractAsync(contract.Id, contract.TenantEmail, 900m, 60m, 800m, 0m, null, endDate, "note");
 
-            _contractRepositoryMock.Verify(r => r.UpdateContractAsync(contract.Id, contract.TenantEmail, 900m, 60m, 800m, 0m, endDate, "note"), Times.Once);
+            _contractRepositoryMock.Verify(r => r.UpdateContractAsync(contract.Id, contract.TenantEmail, 900m, 60m, 800m, 0m, It.IsAny<List<PreviousRent>>(), endDate, "note"), Times.Once);
         }
 
         [Test]
@@ -429,9 +430,34 @@ namespace RentCRL.Application.Tests.Unit.Contracts
             SetupMarchRentPayment(contract);
             var endDate = new DateTimeOffset(2026, 3, 31, 0, 0, 0, TimeSpan.Zero);
 
-            var response = await _contractService.UpdateContractAsync(contract.Id, contract.TenantEmail, 900m, 60m, 800m, 0m, endDate, "note");
+            var response = await _contractService.UpdateContractAsync(contract.Id, contract.TenantEmail, 900m, 60m, 800m, 0m, null, endDate, "note");
 
             response.IsSuccess.ShouldBeTrue();
+        }
+
+        [TestCase(null, "2026-02")]
+        [TestCase("2026-05", "2026-04")]
+        public async Task UpdateContractAsync_AmountsChanged_KeepPreviousAmountsForEarlierMonths(string? applyFrom, string untilPeriod)
+        {
+            var contract = SetupContract(tenantId: Guid.NewGuid());
+            RentPeriod.TryParse(applyFrom, out var period);
+
+            await _contractService.UpdateContractAsync(contract.Id, contract.TenantEmail, 900m, 60m, 800m, 100m, period, null, "note");
+
+            var expected = new PreviousRent(untilPeriod, contract.Rent, contract.Charges, contract.FamilyAllowanceFundAmount);
+            _contractRepositoryMock.Verify(r => r.UpdateContractAsync(
+                contract.Id, contract.TenantEmail, 900m, 60m, 800m, 100m, It.Is<List<PreviousRent>>(l => l.Single() == expected), null, "note"), Times.Once);
+        }
+
+        [Test]
+        public async Task UpdateContractAsync_AmountsNotChanged_KeepHistoryAsIs()
+        {
+            var contract = SetupContract(tenantId: Guid.NewGuid());
+
+            await _contractService.UpdateContractAsync(contract.Id, contract.TenantEmail, contract.Rent, contract.Charges, 800m, contract.FamilyAllowanceFundAmount, null, null, "note");
+
+            _contractRepositoryMock.Verify(r => r.UpdateContractAsync(
+                contract.Id, contract.TenantEmail, contract.Rent, contract.Charges, 800m, contract.FamilyAllowanceFundAmount, contract.PreviousRents, null, "note"), Times.Once);
         }
 
         private Contract SetupContract(Guid? tenantId)
@@ -451,7 +477,7 @@ namespace RentCRL.Application.Tests.Unit.Contracts
         private void SetupMarchRentPayment(Contract contract)
         {
             var rentPayment = new RentPayment(
-                Guid.NewGuid(), contract.Id, contract.OwnerId, contract.TenantId!.Value, contract.PropertyId, "2026-03",
+                contract.Id, contract.OwnerId, contract.TenantId!.Value, contract.PropertyId, "2026-03",
                 new DateTimeOffset(2026, 3, 1, 0, 0, 0, TimeSpan.Zero),
                 new DateTimeOffset(2026, 3, 31, 0, 0, 0, TimeSpan.Zero),
                 800m, 50m, 0m, new DateTimeOffset(2026, 3, 3, 0, 0, 0, TimeSpan.Zero)
@@ -466,7 +492,7 @@ namespace RentCRL.Application.Tests.Unit.Contracts
         {
             _contractRepositoryMock.Verify(r => r.UpdateContractAsync(
                 It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<decimal>(), It.IsAny<decimal>(), It.IsAny<decimal>(),
-                It.IsAny<decimal>(), It.IsAny<DateTimeOffset?>(), It.IsAny<string>()), Times.Never);
+                It.IsAny<decimal>(), It.IsAny<List<PreviousRent>>(), It.IsAny<DateTimeOffset?>(), It.IsAny<string>()), Times.Never);
         }
     }
 }
