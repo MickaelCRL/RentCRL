@@ -9,6 +9,8 @@ interface Contract {
   charges?: number;
   deposit?: number;
   familyAllowanceFundAmount?: number;
+  // First month (yyyy-MM) of the current amounts, empty when they never changed
+  amountsApplyFrom?: string | null;
   startDate?: string;
   endDate?: string;
   note?: string;

@@ -30,6 +30,28 @@ namespace RentCRL.Infrastructure.Tests.Integration.RentPayments
         }
 
         [Test]
+        public async Task AddIfNotExistsAsync_SameMonthRecordedAtTheSameTime_RecordsOnlyOne()
+        {
+            var contractId = Guid.NewGuid();
+            var ownerId = Guid.NewGuid();
+            var tenantId = Guid.NewGuid();
+
+            var results = await Task.WhenAll(Enumerable.Range(0, 5)
+                .Select(_ => _rentPaymentRepository.AddIfNotExistsAsync(CreateRentPayment(contractId, ownerId, tenantId, 3))));
+
+            results.Count(r => r != null).ShouldBe(1);
+            (await _rentPaymentRepository.GetByContractIdAsync(contractId)).ShouldHaveSingleItem();
+        }
+
+        [Test]
+        public async Task GetByOwnerIdAsync_ReturnsOwnerPayments()
+        {
+            var result = await _rentPaymentRepository.GetByOwnerIdAsync(_march.OwnerId);
+
+            result.Select(p => p.Id).ShouldBe([_march.Id, _april.Id], ignoreOrder: true);
+        }
+
+        [Test]
         public async Task GetByOwnerIdAndPeriodAsync_ReturnsPaymentsOfTheMonth()
         {
             var result = await _rentPaymentRepository.GetByOwnerIdAndPeriodAsync(_march.OwnerId, "2026-03");
@@ -86,7 +108,7 @@ namespace RentCRL.Infrastructure.Tests.Integration.RentPayments
         private static RentPayment CreateRentPayment(Guid contractId, Guid ownerId, Guid tenantId, int month)
         {
             return new RentPayment(
-                Guid.NewGuid(), contractId, ownerId, tenantId, Guid.NewGuid(), $"2026-{month:D2}",
+                contractId, ownerId, tenantId, Guid.NewGuid(), $"2026-{month:D2}",
                 new DateTimeOffset(2026, month, 1, 0, 0, 0, TimeSpan.Zero),
                 new DateTimeOffset(2026, month, DateTime.DaysInMonth(2026, month), 0, 0, 0, TimeSpan.Zero),
                 800m, 50m, 200m, new DateTimeOffset(2026, month, 3, 10, 0, 0, TimeSpan.Zero)

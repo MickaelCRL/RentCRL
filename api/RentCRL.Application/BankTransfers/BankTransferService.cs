@@ -88,6 +88,41 @@ namespace RentCRL.Application.BankTransfers
                 .ToList();
         }
 
+        public async Task<Result> AllocateTransferAsync(Guid ownerId, Guid bankTransferId, List<SelectedRent> selectedRents)
+        {
+            var transfer = await _bankTransferRepository.GetByIdAsync(bankTransferId);
+            if (transfer == null)
+                return Result.Failure(BankTransferErrors.CouldNotFindBankTransferById);
+
+            if (transfer.OwnerId != ownerId)
+                return Result.Failure(BankTransferErrors.BankTransferDoesNotBelongToOwner);
+
+            if (transfer.Allocations.Count > 0)
+                return Result.Failure(BankTransferErrors.BankTransferAlreadyAllocated);
+
+            var contracts = await _contractRepository.GetContractsByOwnerIdAsync(ownerId) ?? [];
+            var rents = selectedRents.Distinct().ToList();
+
+            foreach (var rent in rents)
+            {
+                var contract = contracts.FirstOrDefault(c => c.Id == rent.ContractId);
+                // The IBAN of a tenant only pays the rents of their own lease
+                var isOtherLease = transfer.Source == BankTransferSource.Tenant && transfer.ContractId != rent.ContractId;
+                if (contract == null || isOtherLease || !contract.TenantId.HasValue || !RentCalculator.IsActiveDuring(contract, rent.Period))
+                    return Result.Failure(BankTransferErrors.SelectedRentNotPayable);
+
+                if (await _rentPaymentRepository.GetByContractIdAndPeriodAsync(rent.ContractId, rent.Period.ToString()) != null)
+                    return Result.Failure(RentPaymentErrors.RentAlreadyPaid);
+            }
+
+            var knownTransfers = await _bankTransferRepository.GetByOwnerIdAsync(ownerId) ?? [];
+            var allocations = TransferAllocator.AllocateToSelectedRents(transfer, contracts, rents, knownTransfers);
+            await _bankTransferRepository.AllocateAsync(bankTransferId, allocations);
+
+            await SettleRentsAsync(ownerId, contracts, allocations);
+            return Result.Success();
+        }
+
         public async Task<Result> MarkAsReviewedAsync(Guid ownerId, Guid bankTransferId)
         {
             var transfer = await _bankTransferRepository.GetByIdAsync(bankTransferId);
@@ -117,15 +152,9 @@ namespace RentCRL.Application.BankTransfers
             {
                 var newTransfer = await AllocateAsync(owner, received, contracts, knownTransfers);
                 transfer = await _bankTransferRepository.AddIfNotExistsAsync(newTransfer);
-                knownTransfers.Add(transfer);
             }
 
-            foreach (var allocation in transfer.Allocations)
-            {
-                var contract = contracts.FirstOrDefault(c => c.Id == allocation.ContractId);
-                if (contract != null)
-                    await SettleRentAsync(contract, allocation, transfer, knownTransfers);
-            }
+            await SettleRentsAsync(owner.Id, contracts, transfer.Allocations);
 
             // Last step: on failure the provider retries, and everything above is skipped when already done
             return await _paymentAccountProvider.CollectTransferAsync(notification.PaymentAccountId, received);
@@ -141,7 +170,7 @@ namespace RentCRL.Application.BankTransfers
             if (isFamilyAllowanceFund)
             {
                 var rentPayments = new List<RentPayment>();
-                foreach (var candidate in contracts.Where(c => c.FamilyAllowanceFundAmount > 0))
+                foreach (var candidate in contracts.Where(c => c.FamilyAllowanceFundAmount > 0 || c.PreviousRents.Any(p => p.FamilyAllowanceFundAmount > 0)))
                     rentPayments.AddRange(await _rentPaymentRepository.GetByContractIdAsync(candidate.Id) ?? []);
 
                 var tenantIds = contracts.Where(c => c.TenantId.HasValue).Select(c => c.TenantId!.Value).Distinct().ToList();
@@ -169,8 +198,21 @@ namespace RentCRL.Application.BankTransfers
             );
         }
 
+        private async Task SettleRentsAsync(Guid ownerId, List<Contract> contracts, List<TransferAllocation> allocations)
+        {
+            // Read again: the tenant and the family allowance fund may pay at the same time, in two separate requests
+            var transfers = await _bankTransferRepository.GetByOwnerIdAsync(ownerId) ?? [];
+
+            foreach (var allocation in allocations)
+            {
+                var contract = contracts.FirstOrDefault(c => c.Id == allocation.ContractId);
+                if (contract != null)
+                    await SettleRentAsync(contract, allocation, transfers);
+            }
+        }
+
         // Records the rent and sends the receipt once everything expected for the month has arrived
-        private async Task SettleRentAsync(Contract contract, TransferAllocation allocation, BankTransfer transfer, List<BankTransfer> transfers)
+        private async Task SettleRentAsync(Contract contract, TransferAllocation allocation, List<BankTransfer> transfers)
         {
             if (!RentPeriod.TryParse(allocation.Period, out var period) || !RentCalculator.IsActiveDuring(contract, period))
                 return;
@@ -183,8 +225,13 @@ namespace RentCRL.Application.BankTransfers
             if (!housingAid.HasValue)
                 return;
 
+            // The rent is paid the day the last transfer arrives
+            var paidAt = transfers
+                .Where(t => t.Allocations.Any(a => a.ContractId == allocation.ContractId && a.Period == allocation.Period))
+                .Max(t => t.ReceivedAt);
+
             // Fails when the rent is already recorded, which prevents sending the receipt twice
-            var paymentResult = await _rentService.RecordRentPaymentAsync(contract.OwnerId, contract.Id, period, transfer.ReceivedAt, housingAid);
+            var paymentResult = await _rentService.RecordRentPaymentAsync(contract.OwnerId, contract.Id, period, paidAt, housingAid);
             if (!paymentResult.IsSuccess)
                 return;
 

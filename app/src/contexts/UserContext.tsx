@@ -6,6 +6,7 @@ import {
   useEffect,
 } from "react";
 import User from "../model/User";
+import { AxiosError } from "axios";
 import { useAuth0 } from "@auth0/auth0-react";
 import { getCurrentUserAsync } from "../services/users/userServices";
 
@@ -15,7 +16,7 @@ interface UserContextType {
   isUserContextLoading: boolean;
 }
 
-export const UserContext = createContext<UserContextType>({
+const UserContext = createContext<UserContextType>({
   userContext: undefined,
   setUserContext: () => {},
   isUserContextLoading: true,
@@ -47,8 +48,10 @@ export const UserProvider = ({ children }: UserProviderProps) => {
           if (dbUser) {
             setUserContext(dbUser);
           }
-        } catch {
-          console.error("New tenant or owner detected");
+        } catch (error) {
+          // A new user has no profile yet: the registration creates it
+          if ((error as AxiosError).response?.status !== 404)
+            console.error("Could not load the profile", error);
         } finally {
           setIsUserContextLoading(false);
         }

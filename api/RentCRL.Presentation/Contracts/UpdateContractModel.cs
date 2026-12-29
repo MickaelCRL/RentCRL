@@ -8,7 +8,9 @@
         decimal Deposit,
         decimal FamilyAllowanceFundAmount,
         DateTimeOffset? EndDate,
-        string? Note
+        string? Note,
+        // First month of the new rent, charges and housing aid ("yyyy-MM"), the current month by default
+        string? AmountsApplyFrom = null
     )
     { }
 }

@@ -47,7 +47,7 @@ namespace RentCRL.Application.Tests.Unit.Rents
             _tenant = TenantBuilder.Build().Create();
             _property = PropertyBuilder.Build().WithOwnerId(_owner.Id).Create();
             _rentPayment = new RentPayment(
-                Guid.NewGuid(), Guid.NewGuid(), _owner.Id, _tenant.Id, _property.Id, "2026-03",
+                Guid.NewGuid(), _owner.Id, _tenant.Id, _property.Id, "2026-03",
                 new DateTimeOffset(2026, 3, 1, 0, 0, 0, TimeSpan.Zero),
                 new DateTimeOffset(2026, 3, 31, 0, 0, 0, TimeSpan.Zero),
                 800m, 50m, 200m, Now

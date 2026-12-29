@@ -85,6 +85,52 @@ namespace RentCRL.Domain.BankTransfers
             return [];
         }
 
+        // The owner knows which rents an unclear transfer pays. Each month first gets what this payer owes, oldest first,
+        // then the money left completes the same months. Money above the rents stays unallocated.
+        public static List<TransferAllocation> AllocateToSelectedRents(
+            BankTransfer transfer,
+            IReadOnlyCollection<Contract> contracts,
+            IReadOnlyCollection<SelectedRent> selectedRents,
+            IReadOnlyCollection<BankTransfer> transfers
+        )
+        {
+            var rents = selectedRents.OrderBy(r => r.Period.FirstDay).ToList();
+            var payerShares = new List<decimal>();
+            var missingAmounts = new List<decimal>();
+
+            foreach (var rent in rents)
+            {
+                var due = RentCalculator.ComputeDue(contracts.Single(c => c.Id == rent.ContractId), rent.Period);
+                var tenantAmount = GetReceivedAmount(transfers, rent.ContractId, rent.Period, BankTransferSource.Tenant);
+                var housingAid = GetReceivedAmount(transfers, rent.ContractId, rent.Period, BankTransferSource.FamilyAllowanceFund);
+
+                var missing = Math.Max(0, due.Total - tenantAmount - housingAid);
+                var payerShare = transfer.Source == BankTransferSource.Tenant
+                    ? due.TenantAmount - tenantAmount
+                    : due.FamilyAllowanceFundAmount - housingAid;
+
+                missingAmounts.Add(missing);
+                payerShares.Add(Math.Clamp(payerShare, 0, missing));
+            }
+
+            var left = transfer.Amount;
+            var amounts = new decimal[rents.Count];
+            foreach (var limits in new[] { payerShares, missingAmounts })
+            {
+                for (var i = 0; i < rents.Count; i++)
+                {
+                    var added = Math.Min(left, limits[i] - amounts[i]);
+                    amounts[i] += added;
+                    left -= added;
+                }
+            }
+
+            return rents
+                .Select((rent, i) => new TransferAllocation(rent.ContractId, rent.Period.ToString(), amounts[i]))
+                .Where(a => a.Amount > 0)
+                .ToList();
+        }
+
         public static decimal GetReceivedAmount(IEnumerable<BankTransfer> transfers, Guid contractId, RentPeriod period, BankTransferSource source)
         {
             return transfers
@@ -97,11 +143,8 @@ namespace RentCRL.Domain.BankTransfers
         // Housing aid to print on the receipt when the rent is fully received, null while something is missing
         public static decimal? GetSettledHousingAid(RentDue due, decimal tenantAmount, decimal housingAid)
         {
-            if (tenantAmount == due.Total && housingAid == 0)
-                return 0;
-
-            return tenantAmount >= due.TenantAmount && housingAid >= due.FamilyAllowanceFundAmount
-                ? due.FamilyAllowanceFundAmount
+            return tenantAmount + housingAid >= due.Total
+                ? Math.Min(housingAid, due.Total)
                 : null;
         }
 

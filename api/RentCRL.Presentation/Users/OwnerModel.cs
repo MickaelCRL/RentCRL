@@ -9,7 +9,7 @@ namespace RentCRL.Presentation.Users
         public string CompanyName { get; init; }
         public string Siren { get; init; }
         public string TradeRegisterCity { get; init; }
-        // Read only: ignored when creating an owner
+        // Read only, like Id, Auth0Id and Email: ignored when creating an owner
         public bool HasPaymentAccount { get; init; }
         public bool IsLegalIdentityLocked { get; init; }
 

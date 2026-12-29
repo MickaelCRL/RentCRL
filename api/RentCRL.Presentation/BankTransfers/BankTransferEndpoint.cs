@@ -1,10 +1,13 @@
-﻿using Microsoft.AspNetCore.Builder;
+﻿using FluentValidation;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using RentCRL.Application.BankTransfers;
 using RentCRL.Application.Users;
 using RentCRL.Domain.BankTransfers;
 using RentCRL.Domain.PaymentAccounts;
+using RentCRL.Domain.RentPayments;
 using RentCRL.Presentation.Users;
 using System.Security.Claims;
 
@@ -13,6 +16,7 @@ namespace RentCRL.Presentation.BankTransfers
     public static class BankTransferEndpoint
     {
         public const string BankTransfersRoute = "/owners/{ownerId:guid}/bank-transfers";
+        public const string AllocateRoute = "/owners/{ownerId:guid}/bank-transfers/{bankTransferId:guid}/allocate";
         public const string ReviewRoute = "/owners/{ownerId:guid}/bank-transfers/{bankTransferId:guid}/review";
         public const string StripeWebhookRoute = "/webhooks/stripe";
 
@@ -21,6 +25,10 @@ namespace RentCRL.Presentation.BankTransfers
             app.MapGet(BankTransfersRoute, GetBankTransfers)
                 .RequireAuthorization()
                 .WithName("GetBankTransfers");
+
+            app.MapPost(AllocateRoute, AllocateBankTransfer)
+                .RequireAuthorization()
+                .WithName("AllocateBankTransfer");
 
             app.MapPost(ReviewRoute, ReviewBankTransfer)
                 .RequireAuthorization()
@@ -47,6 +55,43 @@ namespace RentCRL.Presentation.BankTransfers
 
             if (result.IsSuccess)
                 return Results.Ok(result.Value.Select(t => t.ToModel()).ToList());
+
+            return Results.Problem(statusCode: StatusCodes.Status500InternalServerError);
+        }
+
+        internal static async Task<IResult> AllocateBankTransfer(
+            Guid ownerId,
+            Guid bankTransferId,
+            [FromBody] AllocateBankTransferModel model,
+            IOwnerService ownerService,
+            IBankTransferService bankTransferService,
+            IValidator<AllocateBankTransferModel> validator,
+            ClaimsPrincipal user
+        )
+        {
+            var isOwnerEmailValid = await user.IsOwnerEmailMatchingAsync(ownerId, ownerService);
+            if (!isOwnerEmailValid)
+                return Results.Unauthorized();
+
+            var validationResult = validator.Validate(model);
+            if (!validationResult.IsValid)
+                return Results.ValidationProblem(validationResult.ToDictionary());
+
+            var result = await bankTransferService.AllocateTransferAsync(ownerId, bankTransferId, model.Rents.Select(r => r.ToSelectedRent()).ToList());
+
+            if (result.IsSuccess)
+                return Results.NoContent();
+
+            if (result.Error == BankTransferErrors.CouldNotFindBankTransferById)
+                return Results.NotFound();
+
+            if (result.Error == BankTransferErrors.BankTransferDoesNotBelongToOwner)
+                return Results.Forbid();
+
+            if (result.Error == BankTransferErrors.BankTransferAlreadyAllocated
+                || result.Error == BankTransferErrors.SelectedRentNotPayable
+                || result.Error == RentPaymentErrors.RentAlreadyPaid)
+                return Results.Conflict(new { code = result.Error.Code });
 
             return Results.Problem(statusCode: StatusCodes.Status500InternalServerError);
         }

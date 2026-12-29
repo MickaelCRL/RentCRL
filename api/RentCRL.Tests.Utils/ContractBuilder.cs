@@ -21,6 +21,8 @@ namespace RentCRL.Tests.Utils
         private string _note;
         private VirtualIban _virtualIban;
         private DateTimeOffset? _electronicReceiptAcceptedAt;
+        private DateTimeOffset _created = DateTimeOffset.UtcNow;
+        private List<PreviousRent> _previousRents = [];
 
         public ContractBuilder()
         {
@@ -102,6 +104,18 @@ namespace RentCRL.Tests.Utils
             return this;
         }
 
+        public ContractBuilder WithCreated(DateTimeOffset created)
+        {
+            _created = created;
+            return this;
+        }
+
+        public ContractBuilder WithPreviousRents(params PreviousRent[] previousRents)
+        {
+            _previousRents = [.. previousRents];
+            return this;
+        }
+
         public Contract Create()
         {
             return new Contract(
@@ -117,10 +131,11 @@ namespace RentCRL.Tests.Utils
                 _startDate,
                 _endDate,
                 _note,
-                DateTimeOffset.UtcNow,
+                _created,
                 null,
                 _virtualIban,
-                _electronicReceiptAcceptedAt
+                _electronicReceiptAcceptedAt,
+                _previousRents
             );
         }
     }

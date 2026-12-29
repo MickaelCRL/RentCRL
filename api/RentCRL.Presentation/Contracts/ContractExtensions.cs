@@ -1,5 +1,6 @@
 ﻿using RentCRL.Application.Contracts;
 using RentCRL.Domain.Contracts;
+using RentCRL.Domain.RentPayments;
 using RentCRL.Presentation.Addresses;
 using RentCRL.Presentation.PaymentAccounts;
 
@@ -42,7 +43,8 @@ namespace RentCRL.Presentation.Contracts
                 contract.FamilyAllowanceFundAmount,
                 contract.StartDate,
                 contract.EndDate,
-                contract.Note
+                contract.Note,
+                RentHistory.GetLastChange(contract)?.ToString()
             );
         }
     }

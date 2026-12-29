@@ -26,3 +26,10 @@ export function formatOccupancy(rent: Occupancy) {
     ? `le ${firstDay} ${monthLabel}`
     : `du ${firstDay} au ${lastDay} ${monthLabel}`;
 }
+
+export function getRemainingAmount(rent: RentLine) {
+  return Math.max(
+    0,
+    rent.total - rent.receivedTenantAmount - rent.receivedHousingAid,
+  );
+}

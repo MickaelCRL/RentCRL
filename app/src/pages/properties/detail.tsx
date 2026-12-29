@@ -13,7 +13,12 @@ import useProperty from "../../services/properties/useProperty";
 import useTenants from "../../services/tenants/useTenants";
 import { formatAddress } from "../../utils/address";
 import { isCurrent } from "../../utils/contracts";
-import { formatCurrency, formatDate } from "../../utils/format";
+import {
+  formatCurrency,
+  formatDate,
+  formatPeriod,
+  getPeriod,
+} from "../../utils/format";
 
 function PropertyDetailPage() {
   const { id } = useParams();
@@ -60,9 +65,14 @@ function PropertyDetailPage() {
         />
         <InfoRow
           label="Loyer charges comprises"
-          value={formatCurrency(
-            (currentContract.rent ?? 0) + (currentContract.charges ?? 0),
-          )}
+          value={
+            formatCurrency(
+              (currentContract.rent ?? 0) + (currentContract.charges ?? 0),
+            ) +
+            ((currentContract.amountsApplyFrom ?? "") > getPeriod()
+              ? ` (dès ${formatPeriod(currentContract.amountsApplyFrom!)})`
+              : "")
+          }
         />
         <InfoRow
           label="Début du bail"

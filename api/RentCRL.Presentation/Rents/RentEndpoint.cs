@@ -17,6 +17,7 @@ namespace RentCRL.Presentation.Rents
     public static class RentEndpoint
     {
         public const string OwnerRentsRoute = "/owners/{ownerId:guid}/rents";
+        public const string OwnerUnpaidRentsRoute = "/owners/{ownerId:guid}/rents/unpaid";
         public const string ContractRentPaymentsRoute = "/owners/{ownerId:guid}/contracts/{contractId:guid}/rent-payments";
         public const string OwnerRentPaymentRoute = "/owners/{ownerId:guid}/rent-payments/{rentPaymentId:guid}";
         public const string OwnerReceiptRoute = "/owners/{ownerId:guid}/rent-payments/{rentPaymentId:guid}/receipt";
@@ -31,6 +32,10 @@ namespace RentCRL.Presentation.Rents
             app.MapGet(OwnerRentsRoute, GetOwnerRents)
                 .RequireAuthorization()
                 .WithName("GetOwnerRents");
+
+            app.MapGet(OwnerUnpaidRentsRoute, GetOwnerUnpaidRents)
+                .RequireAuthorization()
+                .WithName("GetOwnerUnpaidRents");
 
             app.MapPost(ContractRentPaymentsRoute, RecordRentPayment)
                 .RequireAuthorization()
@@ -76,6 +81,25 @@ namespace RentCRL.Presentation.Rents
                 return Results.Unauthorized();
 
             var result = await rentService.GetOwnerRentsAsync(ownerId, rentPeriod);
+
+            if (result.IsSuccess)
+                return Results.Ok(result.Value.Select(line => line.ToModel()).ToList());
+
+            return Results.Problem(statusCode: StatusCodes.Status500InternalServerError);
+        }
+
+        internal static async Task<IResult> GetOwnerUnpaidRents(
+            Guid ownerId,
+            IOwnerService ownerService,
+            IRentService rentService,
+            ClaimsPrincipal user
+        )
+        {
+            var isOwnerEmailValid = await user.IsOwnerEmailMatchingAsync(ownerId, ownerService);
+            if (!isOwnerEmailValid)
+                return Results.Unauthorized();
+
+            var result = await rentService.GetOwnerUnpaidRentsAsync(ownerId);
 
             if (result.IsSuccess)
                 return Results.Ok(result.Value.Select(line => line.ToModel()).ToList());

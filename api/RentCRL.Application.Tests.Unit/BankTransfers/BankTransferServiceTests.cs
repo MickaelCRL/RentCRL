@@ -33,6 +33,7 @@ namespace RentCRL.Application.Tests.Unit.BankTransfers
         private Mock<IOwnerRepository> _ownerRepositoryMock;
         private Mock<IContractRepository> _contractRepositoryMock;
         private Mock<ITenantRepository> _tenantRepositoryMock;
+        private Mock<IRentPaymentRepository> _rentPaymentRepositoryMock;
         private BankTransferService _bankTransferService;
         private Owner _owner;
         private Contract _contract;
@@ -49,6 +50,7 @@ namespace RentCRL.Application.Tests.Unit.BankTransfers
             _ownerRepositoryMock = new Mock<IOwnerRepository>();
             _contractRepositoryMock = new Mock<IContractRepository>();
             _tenantRepositoryMock = new Mock<ITenantRepository>();
+            _rentPaymentRepositoryMock = new Mock<IRentPaymentRepository>();
 
             var tenant = TenantBuilder.Build().WithLastName("Durand").Create();
             _tenantRepositoryMock.Setup(r => r.GetByIdsAsync(It.IsAny<List<Guid>>())).ReturnsAsync([tenant]);
@@ -77,7 +79,7 @@ namespace RentCRL.Application.Tests.Unit.BankTransfers
             _rentServiceMock
                 .Setup(s => s.RecordRentPaymentAsync(_owner.Id, _contract.Id, February, It.IsAny<DateTimeOffset>(), It.IsAny<decimal?>()))
                 .ReturnsAsync((Guid ownerId, Guid contractId, RentPeriod period, DateTimeOffset paidAt, decimal? housingAid) => new RentPayment(
-                    Guid.NewGuid(), contractId, ownerId, _contract.TenantId!.Value, _contract.PropertyId, period.ToString(),
+                    contractId, ownerId, _contract.TenantId!.Value, _contract.PropertyId, period.ToString(),
                     new DateTimeOffset(2026, 2, 1, 0, 0, 0, TimeSpan.Zero), new DateTimeOffset(2026, 2, 28, 0, 0, 0, TimeSpan.Zero),
                     800m, 50m, housingAid!.Value, paidAt));
 
@@ -91,7 +93,7 @@ namespace RentCRL.Application.Tests.Unit.BankTransfers
                 _contractRepositoryMock.Object,
                 new Mock<IPropertyRepository>().Object,
                 _tenantRepositoryMock.Object,
-                new Mock<IRentPaymentRepository>().Object
+                _rentPaymentRepositoryMock.Object
             );
         }
 
@@ -222,6 +224,83 @@ namespace RentCRL.Application.Tests.Unit.BankTransfers
             var response = await ReceiveAsync(TenantCustomer, 850m, 2, 3);
 
             response.Error.ShouldBe(PaymentAccountErrors.PaymentProviderUnavailable);
+        }
+
+        private async Task<BankTransfer> ReceiveUnclearTransferAsync(decimal amount)
+        {
+            await ReceiveAsync(TenantCustomer, amount, 2, 3);
+            var transfer = _storedTransfers.Single();
+            transfer.NeedsReview.ShouldBeTrue();
+
+            _bankTransferRepositoryMock.Setup(r => r.GetByIdAsync(transfer.Id)).ReturnsAsync(transfer);
+            _bankTransferRepositoryMock
+                .Setup(r => r.AllocateAsync(transfer.Id, It.IsAny<List<TransferAllocation>>()))
+                .Callback((Guid _, List<TransferAllocation> allocations) => _storedTransfers = [new BankTransfer(
+                    transfer.OwnerId, transfer.ContractId, transfer.Source, transfer.TransactionId, transfer.Amount,
+                    transfer.Reference, transfer.SenderName, transfer.SenderIbanLast4, transfer.ReceivedAt, allocations)]);
+            return transfer;
+        }
+
+        [Test]
+        public async Task AllocateTransferAsync_WholeRentReceived_RecordRentAndSendReceipt()
+        {
+            var transfer = await ReceiveUnclearTransferAsync(900m);
+
+            var response = await _bankTransferService.AllocateTransferAsync(_owner.Id, transfer.Id, [new SelectedRent(_contract.Id, February)]);
+
+            response.IsSuccess.ShouldBeTrue();
+            _storedTransfers.Single().UnallocatedAmount.ShouldBe(50m);
+            VerifyRecorded(0m, Times.Once());
+            _receiptServiceMock.Verify(s => s.SendReceiptAsync(_owner.Id, It.IsAny<Guid>()), Times.Once);
+        }
+
+        [Test]
+        public async Task AllocateTransferAsync_HousingAidMissing_WaitForIt()
+        {
+            var transfer = await ReceiveUnclearTransferAsync(700m);
+
+            var response = await _bankTransferService.AllocateTransferAsync(_owner.Id, transfer.Id, [new SelectedRent(_contract.Id, February)]);
+
+            response.IsSuccess.ShouldBeTrue();
+            _storedTransfers.Single().NeedsReview.ShouldBeFalse();
+            VerifyNothingRecorded();
+        }
+
+        [Test]
+        public async Task AllocateTransferAsync_RentOfAnotherLease_ReturnFailure()
+        {
+            var transfer = await ReceiveUnclearTransferAsync(700m);
+
+            var response = await _bankTransferService.AllocateTransferAsync(_owner.Id, transfer.Id, [new SelectedRent(Guid.NewGuid(), February)]);
+
+            response.Error.ShouldBe(BankTransferErrors.SelectedRentNotPayable);
+        }
+
+        [Test]
+        public async Task AllocateTransferAsync_RentAlreadyPaid_ReturnFailure()
+        {
+            var transfer = await ReceiveUnclearTransferAsync(700m);
+            _rentPaymentRepositoryMock
+                .Setup(r => r.GetByContractIdAndPeriodAsync(_contract.Id, "2026-02"))
+                .ReturnsAsync(new RentPayment(
+                    _contract.Id, _owner.Id, _contract.TenantId!.Value, _contract.PropertyId, "2026-02",
+                    new DateTimeOffset(2026, 2, 1, 0, 0, 0, TimeSpan.Zero), new DateTimeOffset(2026, 2, 28, 0, 0, 0, TimeSpan.Zero),
+                    800m, 50m, 0m, IbanCreatedAt));
+
+            var response = await _bankTransferService.AllocateTransferAsync(_owner.Id, transfer.Id, [new SelectedRent(_contract.Id, February)]);
+
+            response.Error.ShouldBe(RentPaymentErrors.RentAlreadyPaid);
+            _bankTransferRepositoryMock.Verify(r => r.AllocateAsync(It.IsAny<Guid>(), It.IsAny<List<TransferAllocation>>()), Times.Never);
+        }
+
+        [Test]
+        public async Task AllocateTransferAsync_TransferOfAnotherOwner_ReturnFailure()
+        {
+            var transfer = await ReceiveUnclearTransferAsync(700m);
+
+            var response = await _bankTransferService.AllocateTransferAsync(Guid.NewGuid(), transfer.Id, [new SelectedRent(_contract.Id, February)]);
+
+            response.Error.ShouldBe(BankTransferErrors.BankTransferDoesNotBelongToOwner);
         }
 
         [Test]

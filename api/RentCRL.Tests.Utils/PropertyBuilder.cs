@@ -45,18 +45,6 @@ namespace RentCRL.Tests.Utils
             return this;
         }
 
-        public PropertyBuilder WithSurface(decimal surface)
-        {
-            _surface = surface;
-            return this;
-        }
-
-        public PropertyBuilder WithStatus(string status)
-        {
-            _status = status;
-            return this;
-        }
-
         public PropertyBuilder WithOwnerId(Guid ownerId)
         {
             _ownerId = ownerId;

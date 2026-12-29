@@ -1,8 +1,6 @@
 ﻿namespace RentCRL.Presentation.Invitations
 {
-    /// <summary>
-    /// Profile fields are only required when the tenant account does not exist yet.
-    /// </summary>
+    // Profile fields are only required when the tenant account does not exist yet
     public record AcceptInvitationModel
     (
         string FirstName,

@@ -19,6 +19,7 @@ export type UpdateContractRequest = Pick<
   | "charges"
   | "deposit"
   | "familyAllowanceFundAmount"
+  | "amountsApplyFrom"
   | "endDate"
   | "note"
 >;
@@ -48,14 +49,6 @@ export async function deleteContractByIdAsync(
 
 export async function inviteTenantAsync(ownerId: string, contractId: string) {
   await api.post(`/owners/${ownerId}/contracts/${contractId}/invite`);
-}
-
-export async function getContractByIdAsync(
-  ownerId: string,
-  contractId: string,
-) {
-  const response = await api.get(`/owners/${ownerId}/contracts/${contractId}`);
-  return response.data;
 }
 
 export async function getTenantContractsAsync(

@@ -1,5 +1,5 @@
 import { createRoot } from "react-dom/client";
-import { RouterProvider } from "react-router";
+import { RouterProvider } from "react-router-dom";
 import { AppState, Auth0Provider } from "@auth0/auth0-react";
 import { CssBaseline, ThemeProvider } from "@mui/material";
 import "@fontsource/inter/400.css";

@@ -55,14 +55,6 @@ namespace RentCRL.Presentation.Tests.Unit.Users
         }
 
         [Test]
-        public void Validate_EmailNotMatchRegex_Error()
-        {
-            var ownerModel = _ownerModel with { Email = string.Empty };
-            var result = _validator.TestValidate(ownerModel);
-            result.ShouldHaveValidationErrorFor(o => o.Email);
-        }
-
-        [Test]
         public void Validate_PhoneNumberNotMatchRegex_Error()
         {
             var ownerModel = _ownerModel with { PhoneNumber = string.Empty };

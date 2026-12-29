@@ -16,7 +16,6 @@ namespace RentCRL.Application.Tests.Unit.Rents
         private static readonly DateTimeOffset Now = new(2026, 3, 10, 9, 0, 0, TimeSpan.Zero);
         private static readonly RentPeriod March = new(2026, 3);
 
-        private Mock<IGuidProvider> _guidProviderMock;
         private Mock<IDateTimeProvider> _dateTimeProviderMock;
         private Mock<IContractRepository> _contractRepositoryMock;
         private Mock<IRentPaymentRepository> _rentPaymentRepositoryMock;
@@ -28,7 +27,6 @@ namespace RentCRL.Application.Tests.Unit.Rents
         [SetUp]
         public void SetUp()
         {
-            _guidProviderMock = new Mock<IGuidProvider>();
             _dateTimeProviderMock = new Mock<IDateTimeProvider>();
             _contractRepositoryMock = new Mock<IContractRepository>();
             _rentPaymentRepositoryMock = new Mock<IRentPaymentRepository>();
@@ -37,13 +35,11 @@ namespace RentCRL.Application.Tests.Unit.Rents
             _bankTransferRepositoryMock = new Mock<IBankTransferRepository>();
 
             _dateTimeProviderMock.Setup(p => p.UtcNow).Returns(Now);
-            _guidProviderMock.Setup(p => p.NewGuid()).Returns(Guid.NewGuid);
             _rentPaymentRepositoryMock
-                .Setup(r => r.AddAsync(It.IsAny<RentPayment>()))
+                .Setup(r => r.AddIfNotExistsAsync(It.IsAny<RentPayment>()))
                 .ReturnsAsync((RentPayment payment) => payment);
 
             _rentService = new RentService(
-                _guidProviderMock.Object,
                 _dateTimeProviderMock.Object,
                 _contractRepositoryMock.Object,
                 _rentPaymentRepositoryMock.Object,
@@ -191,6 +187,53 @@ namespace RentCRL.Application.Tests.Unit.Rents
             var response = await _rentService.RecordRentPaymentAsync(ownerId, contract.Id, March, Now, null);
 
             response.Error.ShouldBe(RentPaymentErrors.RentAlreadyPaid);
+        }
+
+        [Test]
+        public async Task RecordRentPaymentAsync_RecordedAtTheSameTime_ReturnAlreadyPaid()
+        {
+            var ownerId = Guid.NewGuid();
+            var contract = ActiveContract(ownerId);
+            _contractRepositoryMock.Setup(r => r.GetByIdAsync(contract.Id)).ReturnsAsync(contract);
+            _rentPaymentRepositoryMock.Setup(r => r.AddIfNotExistsAsync(It.IsAny<RentPayment>())).ReturnsAsync((RentPayment)null!);
+
+            var response = await _rentService.RecordRentPaymentAsync(ownerId, contract.Id, March, Now, null);
+
+            response.Error.ShouldBe(RentPaymentErrors.RentAlreadyPaid);
+        }
+
+        #endregion
+
+        #region GetOwnerUnpaidRentsAsync
+
+        [Test]
+        public async Task GetOwnerUnpaidRentsAsync_ReturnUnpaidMonthsSinceTheLeaseWasCreated()
+        {
+            var ownerId = Guid.NewGuid();
+            var contract = ContractBuilder.Build()
+                .WithOwnerId(ownerId)
+                .WithTenantId(Guid.NewGuid())
+                .WithRent(800m, 50m)
+                .WithDates(new DateTimeOffset(2025, 1, 1, 0, 0, 0, TimeSpan.Zero), null)
+                .WithCreated(new DateTimeOffset(2025, 12, 20, 0, 0, 0, TimeSpan.Zero))
+                .Create();
+            var pendingInvitation = ContractBuilder.Build().WithOwnerId(ownerId).WithTenantId(null).Create();
+            var payment = new RentPayment(
+                contract.Id, ownerId, contract.TenantId!.Value, contract.PropertyId, "2026-01",
+                new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero), new DateTimeOffset(2026, 1, 31, 0, 0, 0, TimeSpan.Zero),
+                800m, 50m, 0m, Now
+            );
+            _contractRepositoryMock.Setup(r => r.GetContractsByOwnerIdAsync(ownerId)).ReturnsAsync([contract, pendingInvitation]);
+            _rentPaymentRepositoryMock.Setup(r => r.GetByOwnerIdAsync(ownerId)).ReturnsAsync([payment]);
+
+            var response = await _rentService.GetOwnerUnpaidRentsAsync(ownerId);
+
+            response.Value.Select(l => (l.Period, l.Status)).ShouldBe([
+                ("2025-12", RentStatus.Late),
+                ("2026-02", RentStatus.Late),
+                ("2026-03", RentStatus.Late),
+                ("2026-04", RentStatus.Pending)
+            ]);
         }
 
         #endregion

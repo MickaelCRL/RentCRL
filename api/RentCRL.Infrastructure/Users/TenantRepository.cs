@@ -23,8 +23,7 @@ namespace RentCRL.Infrastructure.Users
                               .Where(u => u.Email == email && u.EntityType == nameof(Tenant))
                               .ToFeedIterator();
 
-            var response = await feedIterator.ReadNextAsync();
-            return response.SingleOrDefault();
+            return await ReadSingleOrDefaultAsync(feedIterator);
         }
 
         public async Task<List<Tenant>> GetByIdsAsync(List<Guid> ids)

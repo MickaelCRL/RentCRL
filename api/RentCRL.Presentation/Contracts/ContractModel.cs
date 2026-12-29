@@ -15,7 +15,9 @@ namespace RentCRL.Presentation.Contracts
         decimal FamilyAllowanceFundAmount,
         DateTimeOffset StartDate,
         DateTimeOffset? EndDate,
-        string Note
+        string Note,
+        // Month from which the amounts apply, null when they never changed
+        string AmountsApplyFrom = null
     )
     { }
 }

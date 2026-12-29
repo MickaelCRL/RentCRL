@@ -8,10 +8,8 @@ namespace RentCRL.Presentation.Users
     {
         public OwnerModelValidator()
         {
-            RuleFor(o => o.Auth0Id).NotEmpty();
             RuleFor(o => o.FirstName).NotEmpty();
             RuleFor(o => o.LastName).NotEmpty();
-            RuleFor(o => o.Email).NotEmpty().Matches(Regexes.Email);
             RuleFor(o => o.PhoneNumber).NotEmpty().Matches(Regexes.PhoneNumber);
             RuleFor(o => o.Address).NotNull().SetValidator(new AddressModelValidator());
             RuleFor(o => o.CompanyName).NotEmpty().When(o => !string.IsNullOrWhiteSpace(o.Siren));

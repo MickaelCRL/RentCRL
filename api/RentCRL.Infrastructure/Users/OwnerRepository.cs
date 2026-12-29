@@ -25,8 +25,7 @@ namespace RentCRL.Infrastructure.Users
                               .Where(u => u.Email == email && u.EntityType == nameof(Owner))
                               .ToFeedIterator();
 
-            var response = await feedIterator.ReadNextAsync();
-            return response.SingleOrDefault();
+            return await ReadSingleOrDefaultAsync(feedIterator);
         }
 
         public async Task<Owner> UpdateOwnerAsync(Guid ownerId, string firstName, string lastName, string phoneNumber, Address address, string companyName, string siren, string tradeRegisterCity)
@@ -63,15 +62,7 @@ namespace RentCRL.Infrastructure.Users
                               .Where(u => u.PaymentAccountId == paymentAccountId && u.EntityType == nameof(Owner))
                               .ToFeedIterator();
 
-            // Cosmos may return empty pages before the one holding the result
-            while (feedIterator.HasMoreResults)
-            {
-                var response = await feedIterator.ReadNextAsync();
-                if (response.Count > 0)
-                    return response.Single();
-            }
-
-            return null;
+            return await ReadSingleOrDefaultAsync(feedIterator);
         }
 
         public async Task<Owner> AssignFamilyAllowanceFundIbanAsync(Guid ownerId, VirtualIban virtualIban)

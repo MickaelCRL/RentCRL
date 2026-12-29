@@ -10,11 +10,14 @@ import RentLine from "../../model/RentLine";
 import useContracts from "../../services/contracts/useContracts";
 import useProperties from "../../services/properties/useProperties";
 import useOwnerRents from "../../services/rents/useOwnerRents";
+import useUnpaidRents from "../../services/rents/useUnpaidRents";
 import { hasEnded, isCurrent } from "../../utils/contracts";
 import { formatCurrency, getPeriod } from "../../utils/format";
+import { getRemainingAmount } from "../../utils/rents";
 import ErrorState from "../ui/ErrorState";
 import PageHeader from "../ui/PageHeader";
 import StatCard from "./StatCard";
+import UnpaidRentsAlert from "./UnpaidRentsAlert";
 
 function getRentLabel(rent: RentLine) {
   return `${rent.tenantFirstName} ${rent.tenantLastName} (${rent.propertyName})`;
@@ -41,9 +44,16 @@ function OwnerDashboard() {
     isError: isRentsError,
     mutate: mutateRents,
   } = useOwnerRents(userContext?.id, period);
+  const {
+    unpaidRents,
+    isLoading: isUnpaidLoading,
+    isError: isUnpaidError,
+    mutate: mutateUnpaid,
+  } = useUnpaidRents(userContext?.id);
 
   const isLoading = isPropertiesLoading || isContractsLoading;
-  const isError = isPropertiesError || isContractsError || isRentsError;
+  const isError =
+    isPropertiesError || isContractsError || isRentsError || isUnpaidError;
 
   const propertyCount = properties?.length ?? 0;
   const rentedCount = (properties ?? []).filter((p) =>
@@ -56,7 +66,14 @@ function OwnerDashboard() {
 
   const sumTotals = (lines: typeof rents = []) =>
     lines.reduce((sum, r) => sum + r.total, 0);
-  const lateRents = (rents ?? []).filter((r) => r.status === "Late");
+  const lateRents = (unpaidRents ?? []).filter((r) => r.status === "Late");
+  const missingHousingAids = (unpaidRents ?? []).filter(
+    (r) => r.status === "WaitingForHousingAid" && r.period < period,
+  );
+  const lateAmount = lateRents.reduce(
+    (sum, r) => sum + getRemainingAmount(r),
+    0,
+  );
   const paidRents = (rents ?? []).filter((r) => r.status === "Paid");
   const deliveredRents = paidRents.filter((r) => r.receiptDeliveredAt);
   const undeliveredRents = paidRents.filter(
@@ -68,6 +85,7 @@ function OwnerDashboard() {
     mutateProperties();
     mutateContracts();
     mutateRents();
+    mutateUnpaid();
   };
 
   return (
@@ -127,34 +145,20 @@ function OwnerDashboard() {
           isLoading={isRentsLoading}
         />
         <StatCard
-          label="En retard ce mois-ci"
-          value={formatCurrency(sumTotals(lateRents))}
+          label="Total en retard"
+          value={formatCurrency(lateAmount)}
           icon={<WarningAmberOutlinedIcon />}
-          isLoading={isRentsLoading}
+          isLoading={isUnpaidLoading}
         />
       </Box>
 
       {!isError && (
         <Stack spacing={1.5}>
-          {lateRents.length > 0 && (
-            <Alert
-              severity="warning"
-              action={
-                <Button
-                  color="inherit"
-                  size="small"
-                  component={Link}
-                  to="/rents"
-                >
-                  Voir les loyers
-                </Button>
-              }
-            >
-              {lateRents.length === 1
-                ? `Le loyer de ${lateRents[0].tenantFirstName} ${lateRents[0].tenantLastName} (${lateRents[0].propertyName}) est en retard.`
-                : `${lateRents.length} loyers sont en retard ce mois-ci.`}
-            </Alert>
-          )}
+          <UnpaidRentsAlert title="Loyers en retard" rents={lateRents} />
+          <UnpaidRentsAlert
+            title="Aide de la CAF toujours attendue"
+            rents={missingHousingAids}
+          />
           {undeliveredRents.length > 0 && (
             <Alert
               severity="warning"

@@ -33,11 +33,12 @@ namespace RentCRL.Domain.RentPayments
             var occupiedDays = occupancyEnd.DayNumber - occupancyStart.DayNumber + 1;
             var isFullMonth = occupiedDays == period.DaysInMonth;
 
-            var rent = isFullMonth ? contract.Rent : Prorate(contract.Rent, occupiedDays, period.DaysInMonth);
-            var charges = isFullMonth ? contract.Charges : Prorate(contract.Charges, occupiedDays, period.DaysInMonth);
+            var amounts = RentHistory.GetAmounts(contract, period);
+            var rent = isFullMonth ? amounts.Rent : Prorate(amounts.Rent, occupiedDays, period.DaysInMonth);
+            var charges = isFullMonth ? amounts.Charges : Prorate(amounts.Charges, occupiedDays, period.DaysInMonth);
 
             var isMoveInMonth = RentPeriod.From(start) == period;
-            var familyAllowanceFundAmount = isMoveInMonth ? 0 : Math.Min(contract.FamilyAllowanceFundAmount, rent + charges);
+            var familyAllowanceFundAmount = isMoveInMonth ? 0 : Math.Min(amounts.FamilyAllowanceFundAmount, rent + charges);
 
             return new RentDue(occupancyStart, occupancyEnd, rent, charges, familyAllowanceFundAmount);
         }

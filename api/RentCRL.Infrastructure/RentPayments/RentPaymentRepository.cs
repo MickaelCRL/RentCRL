@@ -4,6 +4,7 @@ using RentCRL.Domain.RentPayments;
 using RentCRL.Infrastructure.Base;
 using RentCRL.Infrastructure.Database;
 using Serilog;
+using System.Net;
 
 namespace RentCRL.Infrastructure.RentPayments
 {
@@ -12,6 +13,31 @@ namespace RentCRL.Infrastructure.RentPayments
         public RentPaymentRepository(CosmosDbSettings cosmosDbSettings, CosmosClient cosmosClient, ILogger logger)
             : base(cosmosDbSettings, cosmosClient, logger)
         { }
+
+        public async Task<RentPayment> AddIfNotExistsAsync(RentPayment rentPayment)
+        {
+            try
+            {
+                return await AddAsync(rentPayment);
+            }
+            catch (CosmosException ex) when (ex.StatusCode == HttpStatusCode.Conflict)
+            {
+                return null;
+            }
+        }
+
+        public async Task<List<RentPayment>> GetByOwnerIdAsync(Guid ownerId)
+        {
+            var feedIterator = GetContainer().GetItemLinqQueryable<RentPayment>(
+                              requestOptions: new QueryRequestOptions
+                              {
+                                  PartitionKey = null
+                              })
+                              .Where(p => p.OwnerId == ownerId && p.EntityType == nameof(RentPayment))
+                              .ToFeedIterator();
+
+            return await ReadAllAsync(feedIterator);
+        }
 
         public async Task<List<RentPayment>> GetByOwnerIdAndPeriodAsync(Guid ownerId, string period)
         {
@@ -62,8 +88,8 @@ namespace RentCRL.Infrastructure.RentPayments
                               .Where(p => p.ContractId == contractId && p.Period == period && p.EntityType == nameof(RentPayment))
                               .ToFeedIterator();
 
-            var response = await feedIterator.ReadNextAsync();
-            return response.FirstOrDefault();
+            var rentPayments = await ReadAllAsync(feedIterator);
+            return rentPayments.FirstOrDefault();
         }
 
         public async Task<RentPayment> MarkReceiptAsDeliveredAsync(Guid rentPaymentId, DateTimeOffset deliveredAt)

@@ -14,6 +14,7 @@ namespace RentCRL.Application.Tests.Unit.Users
     {
         private Mock<IGuidProvider> _guidProviderMock;
         private Mock<IOwnerRepository> _ownerRepositoryMock;
+        private Mock<IUserRepository> _userRepositoryMock;
         private OwnerService _ownerService;
         private Fixture _fixture;
 
@@ -22,7 +23,8 @@ namespace RentCRL.Application.Tests.Unit.Users
         {
             _guidProviderMock = new Mock<IGuidProvider>();
             _ownerRepositoryMock = new Mock<IOwnerRepository>();
-            _ownerService = new OwnerService(_guidProviderMock.Object, _ownerRepositoryMock.Object);
+            _userRepositoryMock = new Mock<IUserRepository>();
+            _ownerService = new OwnerService(_guidProviderMock.Object, _ownerRepositoryMock.Object, _userRepositoryMock.Object);
             _fixture = new Fixture();
         }
 
@@ -72,7 +74,7 @@ namespace RentCRL.Application.Tests.Unit.Users
                 .WithAddress(address)
                 .Create();
 
-            _ownerRepositoryMock
+            _userRepositoryMock
                 .Setup(r => r.GetByEmailAsync(email))
                 .ReturnsAsync(owner);
 
@@ -80,6 +82,25 @@ namespace RentCRL.Application.Tests.Unit.Users
 
             response.IsSuccess.ShouldBeFalse();
             response.Error.ShouldBe(UserErrors.EmailAlreadyExists);
+        }
+
+        [Test, AutoData]
+        public async Task CreateOwnerAsync_EmailUsedByTenant_ReturnFailure(string auth0Id, string firstName, string lastName)
+        {
+            var email = _fixture.CreateEmail();
+            var tenant = TenantBuilder
+                .Build()
+                .WithEmail(email)
+                .Create();
+
+            _userRepositoryMock
+                .Setup(r => r.GetByEmailAsync(email))
+                .ReturnsAsync(tenant);
+
+            var response = await _ownerService.CreateOwnerAsync(auth0Id, firstName, lastName, email, _fixture.CreatePhoneNumber(), _fixture.CreateAddress(), null, null, null);
+
+            response.Error.ShouldBe(UserErrors.EmailAlreadyExists);
+            _ownerRepositoryMock.Verify(r => r.AddAsync(It.IsAny<Owner>()), Times.Never);
         }
 
         [Test, AutoData]
