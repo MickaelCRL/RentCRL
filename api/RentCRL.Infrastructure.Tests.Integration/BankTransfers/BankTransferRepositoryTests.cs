@@ -1,4 +1,7 @@
-﻿using RentCRL.Domain.BankTransfers;
+﻿using Microsoft.Azure.Cosmos;
+using Newtonsoft.Json.Linq;
+using RentCRL.Domain.BankTransfers;
+using RentCRL.Domain.RentPayments;
 using RentCRL.Infrastructure.BankTransfers;
 using Serilog;
 using Shouldly;
@@ -22,7 +25,7 @@ namespace RentCRL.Infrastructure.Tests.Integration.BankTransfers
             var contractId = Guid.NewGuid();
             return new BankTransfer(
                 ownerId, contractId, BankTransferSource.FamilyAllowanceFund, transactionId, 650.5m, "LOYER", "Paul Durand", "1234",
-                new DateTimeOffset(2026, 2, 3, 9, 0, 0, TimeSpan.Zero), [new TransferAllocation(contractId, "2026-02", 650.5m)]);
+                new DateTimeOffset(2026, 2, 3, 9, 0, 0, TimeSpan.Zero), [new TransferAllocation(contractId, new RentPeriod(2026, 2), 650.5m)]);
         }
 
         [Test]
@@ -42,11 +45,22 @@ namespace RentCRL.Infrastructure.Tests.Integration.BankTransfers
         public async Task AllocateAsync_TransferExists_StoresAllocations()
         {
             var transfer = await _bankTransferRepository.AddIfNotExistsAsync(CreateTransfer(Guid.NewGuid(), "ccsbtxn_3"));
-            var allocation = new TransferAllocation(Guid.NewGuid(), "2026-04", 600m);
+            var allocation = new TransferAllocation(Guid.NewGuid(), new RentPeriod(2026, 4), 600m);
 
             await _bankTransferRepository.AllocateAsync(transfer.Id, [allocation]);
 
             (await _bankTransferRepository.GetByIdAsync(transfer.Id)).Allocations.ShouldBe([allocation]);
+        }
+
+        [Test]
+        public async Task AddIfNotExistsAsync_StoresSourceAndPeriodAsText()
+        {
+            var transfer = await _bankTransferRepository.AddIfNotExistsAsync(CreateTransfer(Guid.NewGuid(), "ccsbtxn_4"));
+
+            var id = transfer.Id.ToString();
+            var document = (await _cosmosDbTestEnvironment.GetEntitiesContainer().ReadItemAsync<JObject>(id, new PartitionKey(id))).Resource;
+            document["source"].Value<string>().ShouldBe("FamilyAllowanceFund");
+            document["allocations"][0]["period"].Value<string>().ShouldBe("2026-02");
         }
 
         [Test]

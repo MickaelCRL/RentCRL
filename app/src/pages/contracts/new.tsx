@@ -12,6 +12,7 @@ import Contract from "../../model/Contract";
 import { createContractAsync } from "../../services/contracts/contractServices";
 import useProperties from "../../services/properties/useProperties";
 import { layout } from "../../theme";
+import { getContractErrorMessage } from "../../utils/contracts";
 
 function NewContractPage() {
   const { userContext } = useUserContext();
@@ -31,8 +32,11 @@ function NewContractPage() {
         "Bail créé. Vous pouvez maintenant envoyer l'invitation au locataire.",
       );
       navigate("/contracts");
-    } catch {
-      notify("Le bail n'a pas pu être créé.", "error");
+    } catch (error) {
+      notify(
+        getContractErrorMessage(error, "Le bail n'a pas pu être créé."),
+        "error",
+      );
     }
   };
 

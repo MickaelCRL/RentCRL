@@ -1,7 +1,5 @@
 import User from "./User";
 
-interface Tenant extends User {
-  entityType?: "Tenant";
-}
+type Tenant = User;
 
 export default Tenant;

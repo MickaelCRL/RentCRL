@@ -4,7 +4,7 @@ namespace RentCRL.Presentation.Users
 {
     public static class TenantExtensions
     {
-        public static TenantModel ToTenantModel(this Tenant tenant)
+        public static TenantModel ToTenantModel(this User tenant)
         {
             return new TenantModel(
                 tenant.Id,

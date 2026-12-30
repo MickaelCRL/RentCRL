@@ -14,19 +14,17 @@ namespace RentCRL.Domain.Tests.Unit.Properties
             Guid id,
             string name,
             decimal surface,
-            string status,
             Address address,
             Guid ownerId
         )
         {
             // Act
-            var property = new Property(id, name, surface, status, address, ownerId);
+            var property = new Property(id, name, surface, address, ownerId);
 
             // Assert
             property.ShouldNotBeNull();
             property.Name.ShouldBe(name);
             property.Surface.ShouldBe(surface);
-            property.Status.ShouldBe(status);
             property.Address.ShouldBe(address);
             property.OwnerId.ShouldBe(ownerId);
             property.EntityType.ShouldBe(nameof(Property));
@@ -37,7 +35,6 @@ namespace RentCRL.Domain.Tests.Unit.Properties
           (
             Guid id,
             decimal surface,
-            string status,
             Address address,
             Guid ownerId
         )
@@ -47,7 +44,7 @@ namespace RentCRL.Domain.Tests.Unit.Properties
             // Act 
             var action = () =>
             {
-                var property = new Property(id, name, surface, status, address, ownerId);
+                var property = new Property(id, name, surface, address, ownerId);
             };
 
             // Assert
@@ -59,7 +56,6 @@ namespace RentCRL.Domain.Tests.Unit.Properties
          (
             Guid id,
             string name,
-            string status,
             Address address,
             Guid ownerId
         )
@@ -69,7 +65,7 @@ namespace RentCRL.Domain.Tests.Unit.Properties
            // Act 
            var action = () =>
             {
-                var property = new Property(id, name, surface, status, address, ownerId);
+                var property = new Property(id, name, surface, address, ownerId);
             };
 
             // Assert
@@ -82,7 +78,6 @@ namespace RentCRL.Domain.Tests.Unit.Properties
             Guid id,
             string name,
             decimal surface,
-            string status,
             Address address
         )
         {
@@ -91,7 +86,7 @@ namespace RentCRL.Domain.Tests.Unit.Properties
             // Act 
             var action = () =>
             {
-                var property = new Property(id, name, surface, status, address, ownerId);
+                var property = new Property(id, name, surface, address, ownerId);
             };
 
             // Assert
@@ -104,12 +99,11 @@ namespace RentCRL.Domain.Tests.Unit.Properties
             Guid id,
             string name,
             decimal surface,
-            string status,
             Address address,
             Guid ownerId
         )
         {
-            var property = new Property(id, name, surface, status, address, ownerId);
+            var property = new Property(id, name, surface, address, ownerId);
 
             property.EntityType.ShouldBe(nameof(Property));
         }

@@ -44,6 +44,19 @@ namespace RentCRL.Infrastructure.Base
             }
         }
 
+        // Every change goes through here, so that Modified always tells the date of the last one
+        protected async Task<TEntity> PatchAsync(Guid id, List<PatchOperation> patchOperations)
+        {
+            var stringId = id.ToString();
+            var response = await GetContainer().PatchItemAsync<TEntity>(
+                id: stringId,
+                partitionKey: new PartitionKey(stringId),
+                [.. patchOperations, PatchOperation.Set("/modified", DateTimeOffset.UtcNow)]
+            );
+
+            return response;
+        }
+
         public async Task<TEntity> GetByIdAsync(Guid id)
         {
             var feedIterator = GetContainer().GetItemLinqQueryable<TEntity>(

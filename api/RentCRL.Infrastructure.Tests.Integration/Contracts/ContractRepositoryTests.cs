@@ -1,5 +1,8 @@
-﻿using AutoFixture.NUnit3;
+﻿using Microsoft.Azure.Cosmos;
+using Newtonsoft.Json.Linq;
+using AutoFixture.NUnit3;
 using RentCRL.Domain.Contracts;
+using RentCRL.Domain.RentPayments;
 using RentCRL.Infrastructure.Contracts;
 using RentCRL.Tests.Utils;
 using Serilog;
@@ -74,22 +77,54 @@ namespace RentCRL.Infrastructure.Tests.Integration.Contracts
         }
 
         [Test]
+        public async Task GetPendingContractsByTenantEmailAsync_IgnoresCaseAndAcceptedContracts()
+        {
+            var pending = ContractBuilder.Build().WithTenantId(null).WithTenantEmail("Tenant.Pending@Example.com").Create();
+            var accepted = ContractBuilder.Build().WithTenantId(Guid.NewGuid()).WithTenantEmail("tenant.pending@example.com").Create();
+            var unrelated = ContractBuilder.Build().WithTenantId(null).Create();
+            var container = _cosmosDbTestEnvironment.GetEntitiesContainer();
+            await container.CreateItemAsync(pending);
+            await container.CreateItemAsync(accepted);
+            await container.CreateItemAsync(unrelated);
+
+            var result = await _contractRepository.GetPendingContractsByTenantEmailAsync("tenant.pending@example.com");
+
+            result.ShouldHaveSingleItem().Id.ShouldBe(pending.Id);
+        }
+
+        // The database must be readable without the code: camelCase names, enums and months as text, days without time
+        [Test]
+        public async Task UpdateContractAsync_ContractExists_StoresReadableValues()
+        {
+            var contract = ContractBuilder.Build().WithDates(new DateOnly(2026, 1, 15), null).Create();
+            await _cosmosDbTestEnvironment.GetEntitiesContainer().CreateItemAsync(contract);
+            var newRent = new Rent(Guid.NewGuid(), new RentPeriod(2026, 7), 900.5m, 60m, 0m, RentChangeReason.Revision);
+
+            await _contractRepository.UpdateContractAsync(contract.Id, "new@example.com", [contract.Rents[0], newRent], 800m, new DateOnly(2027, 6, 30), "note");
+
+            var stringId = contract.Id.ToString();
+            var document = (await _cosmosDbTestEnvironment.GetEntitiesContainer().ReadItemAsync<JObject>(stringId, new PartitionKey(stringId))).Resource;
+            document.Descendants().OfType<JProperty>().ShouldAllBe(p => !char.IsUpper(p.Name[0]));
+            document["startDate"].Value<string>().ShouldBe("2026-01-15");
+            document["endDate"].Value<string>().ShouldBe("2027-06-30");
+            document["rents"].Select(r => $"{r["effectiveFrom"]} {r["reason"]}").ShouldBe(["2026-01 Initial", "2026-07 Revision"]);
+            document["rents"][1]["amount"].Value<decimal>().ShouldBe(900.5m);
+        }
+
+        [Test]
         public async Task UpdateContractAsync_ContractExists_UpdatesOnlyEditableFields()
         {
-            var contract = ContractBuilder.Build().Create();
-            var endDate = new DateTimeOffset(2027, 6, 30, 0, 0, 0, TimeSpan.Zero);
-            var previousRent = new PreviousRent("2026-12", 800.5m, 50m, 0m);
+            var contract = ContractBuilder.Build().WithDates(new DateOnly(2026, 1, 15), null).Create();
+            var endDate = new DateOnly(2027, 6, 30);
+            List<Rent> rents = [contract.Rents[0], new Rent(Guid.NewGuid(), new RentPeriod(2026, 7), 900.5m, 60m, 100m, RentChangeReason.Revision)];
             await _cosmosDbTestEnvironment.GetEntitiesContainer().CreateItemAsync(contract);
 
-            await _contractRepository.UpdateContractAsync(contract.Id, "new@example.com", 900.5m, 60m, 800m, 100m, [previousRent], endDate, "note");
+            await _contractRepository.UpdateContractAsync(contract.Id, "new@example.com", rents, 800m, endDate, "note");
 
             var result = await _contractRepository.GetByIdAsync(contract.Id);
             result.TenantEmail.ShouldBe("new@example.com");
-            result.Rent.ShouldBe(900.5m);
-            result.Charges.ShouldBe(60m);
+            result.Rents.ShouldBe(rents);
             result.Deposit.ShouldBe(800m);
-            result.FamilyAllowanceFundAmount.ShouldBe(100m);
-            result.PreviousRents.ShouldBe([previousRent]);
             result.EndDate.ShouldBe(endDate);
             result.Note.ShouldBe("note");
             result.OwnerId.ShouldBe(contract.OwnerId);
@@ -115,7 +150,7 @@ namespace RentCRL.Infrastructure.Tests.Integration.Contracts
             var contract = ContractBuilder.Build().Create();
             await _cosmosDbTestEnvironment.GetEntitiesContainer().CreateItemAsync(contract);
 
-            await _contractRepository.UpdateContractAsync(contract.Id, contract.TenantEmail, 900m, 60m, 800m, 0m, [], null, string.Empty);
+            await _contractRepository.UpdateContractAsync(contract.Id, contract.TenantEmail, contract.Rents.ToList(), 800m, null, string.Empty);
 
             var result = await _contractRepository.GetByIdAsync(contract.Id);
             result.EndDate.ShouldBeNull();

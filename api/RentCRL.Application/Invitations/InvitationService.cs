@@ -1,7 +1,9 @@
-﻿using RentCRL.Domain.Emails;
+﻿using RentCRL.Application.Rents;
+using RentCRL.Domain.Emails;
 using RentCRL.Domain.Base;
 using RentCRL.Domain.Contracts;
 using RentCRL.Domain.Properties;
+using RentCRL.Domain.RentPayments;
 using RentCRL.Domain.Results;
 using RentCRL.Domain.Users;
 using System.Net;
@@ -14,8 +16,7 @@ namespace RentCRL.Application.Invitations
         private readonly IDateTimeProvider _dateTimeProvider;
         private readonly IContractRepository _contractRepository;
         private readonly IPropertyRepository _propertyRepository;
-        private readonly IOwnerRepository _ownerRepository;
-        private readonly ITenantRepository _tenantRepository;
+        private readonly IUserRepository _userRepository;
         private readonly IEmailService _emailService;
         private readonly InvitationSettings _invitationSettings;
 
@@ -24,8 +25,7 @@ namespace RentCRL.Application.Invitations
             IDateTimeProvider dateTimeProvider,
             IContractRepository contractRepository,
             IPropertyRepository propertyRepository,
-            IOwnerRepository ownerRepository,
-            ITenantRepository tenantRepository,
+            IUserRepository userRepository,
             IEmailService emailService,
             InvitationSettings invitationSettings
         )
@@ -34,8 +34,7 @@ namespace RentCRL.Application.Invitations
             _dateTimeProvider = dateTimeProvider;
             _contractRepository = contractRepository;
             _propertyRepository = propertyRepository;
-            _ownerRepository = ownerRepository;
-            _tenantRepository = tenantRepository;
+            _userRepository = userRepository;
             _emailService = emailService;
             _invitationSettings = invitationSettings;
         }
@@ -52,7 +51,7 @@ namespace RentCRL.Application.Invitations
             if (contract.TenantId.HasValue)
                 return Result.Failure(ContractErrors.TenantAlreadyAssigned);
 
-            var owner = await _ownerRepository.GetByIdAsync(ownerId);
+            var owner = await _userRepository.GetByIdAsync(ownerId);
             if (owner == null)
                 return Result.Failure(UserErrors.CouldNotFindUserWithId);
 
@@ -73,29 +72,28 @@ namespace RentCRL.Application.Invitations
             if (!IsInvitationAddressedTo(contract, email))
                 return ContractErrors.InvitationEmailMismatch;
 
-            var property = await _propertyRepository.GetByIdAsync(contract.PropertyId);
-            if (property == null)
-                return PropertyErrors.CouldNotFoundPropertyById;
-
-            var owner = await _ownerRepository.GetByIdAsync(contract.OwnerId);
-            if (owner == null)
-                return UserErrors.CouldNotFindUserWithId;
-
-            var tenant = await _tenantRepository.GetByEmailAsync(email);
-
-            return new TenantInvitation(
-                contract.Id,
-                property.Name,
-                owner.FullName,
-                contract.TenantEmail,
-                contract.Rent,
-                contract.StartDate,
-                IsAccepted: contract.TenantId.HasValue,
-                RequiresProfile: tenant == null
-            );
+            return await BuildInvitationAsync(contract, await _userRepository.GetByEmailAsync(email));
         }
 
-        public async Task<Result<Tenant>> AcceptTenantInvitationAsync(
+        public async Task<Result<List<TenantInvitation>>> GetPendingInvitationsAsync(string email)
+        {
+            var contracts = await _contractRepository.GetPendingContractsByTenantEmailAsync(email) ?? [];
+            var user = await _userRepository.GetByEmailAsync(email);
+            var invitations = new List<TenantInvitation>();
+
+            foreach (var contract in contracts)
+            {
+                var invitationResult = await BuildInvitationAsync(contract, user);
+                if (!invitationResult.IsSuccess)
+                    return invitationResult.Error;
+
+                invitations.Add(invitationResult.Value);
+            }
+
+            return invitations;
+        }
+
+        public async Task<Result<User>> AcceptTenantInvitationAsync(
             Guid contractId,
             string auth0Id,
             string email,
@@ -111,36 +109,63 @@ namespace RentCRL.Application.Invitations
             if (!IsInvitationAddressedTo(contract, email))
                 return ContractErrors.InvitationEmailMismatch;
 
-            var owner = await _ownerRepository.GetByEmailAsync(email);
-            if (owner != null)
-                return UserErrors.EmailAlreadyUsedByOwner;
-
-            var tenant = await _tenantRepository.GetByEmailAsync(email);
+            var user = await _userRepository.GetByEmailAsync(email);
 
             if (contract.TenantId.HasValue)
             {
                 // Idempotent: accepting twice with the same account is a success
-                if (tenant != null && contract.TenantId == tenant.Id)
-                    return tenant;
+                if (user != null && contract.TenantId == user.Id)
+                    return user;
 
                 return ContractErrors.TenantAlreadyAssigned;
             }
 
-            if (tenant == null)
+            if (user?.Id == contract.OwnerId)
+                return ContractErrors.OwnerCannotBeTenant;
+
+            if (user == null)
             {
                 if (string.IsNullOrWhiteSpace(firstName) || string.IsNullOrWhiteSpace(lastName) || string.IsNullOrWhiteSpace(phoneNumber))
                     return UserErrors.TenantProfileRequired;
 
-                var newTenant = new Tenant(_guidProvider.NewGuid(), auth0Id, firstName.Trim(), lastName.Trim(), email, phoneNumber);
-                tenant = await _tenantRepository.AddAsync(newTenant);
+                var newUser = new User(_guidProvider.NewGuid(), auth0Id, firstName.Trim(), lastName.Trim(), email, phoneNumber, [Role.Tenant]);
+                user = await _userRepository.AddAsync(newUser);
+            }
+            else if (!user.IsTenant)
+            {
+                user = await _userRepository.AddTenantRoleAsync(user.Id);
             }
 
-            await _contractRepository.AssignTenantAsync(contract.Id, tenant.Id);
+            await _contractRepository.AssignTenantAsync(contract.Id, user.Id);
 
             // The invitation cannot be accepted without the terms, which include electronic receipts
             await _contractRepository.AcceptElectronicReceiptAsync(contract.Id, _dateTimeProvider.UtcNow);
 
-            return tenant;
+            return user;
+        }
+
+        private async Task<Result<TenantInvitation>> BuildInvitationAsync(Contract contract, User user)
+        {
+            var property = await _propertyRepository.GetByIdAsync(contract.PropertyId);
+            if (property == null)
+                return PropertyErrors.CouldNotFoundPropertyById;
+
+            var owner = await _userRepository.GetByIdAsync(contract.OwnerId);
+            if (owner == null)
+                return UserErrors.CouldNotFindUserWithId;
+
+            var currentPeriod = RentPeriod.From(FrenchCalendar.Today(_dateTimeProvider));
+
+            return new TenantInvitation(
+                contract.Id,
+                property.Name,
+                owner.LandlordName,
+                contract.TenantEmail,
+                RentHistory.GetRent(contract, currentPeriod).Amount,
+                contract.StartDate,
+                IsAccepted: contract.TenantId.HasValue,
+                RequiresProfile: user == null
+            );
         }
 
         private static bool IsInvitationAddressedTo(Contract contract, string email)
@@ -149,14 +174,14 @@ namespace RentCRL.Application.Invitations
                 && string.Equals(contract.TenantEmail, email, StringComparison.OrdinalIgnoreCase);
         }
 
-        private EmailMessage BuildInvitationEmail(Contract contract, Property property, Owner owner)
+        private EmailMessage BuildInvitationEmail(Contract contract, Property property, User owner)
         {
             var invitationLink = $"{_invitationSettings.AppBaseUrl.TrimEnd('/')}/invite?contractId={contract.Id}";
-            var ownerName = WebUtility.HtmlEncode(owner.FullName);
+            var ownerName = WebUtility.HtmlEncode(owner.LandlordName);
             var propertyName = WebUtility.HtmlEncode(property.Name);
             var link = WebUtility.HtmlEncode(invitationLink);
 
-            var subject = $"{owner.FullName} vous invite à rejoindre RentCRL";
+            var subject = $"{owner.LandlordName} vous invite à rejoindre RentCRL";
 
             var htmlContent = $"""
                 <div style="font-family:Segoe UI,Roboto,Arial,sans-serif;max-width:560px;margin:0 auto;color:#201F1E">

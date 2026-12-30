@@ -8,7 +8,7 @@ import { layout } from "../theme";
 
 function ProfilePage() {
   const { userContext } = useUserContext();
-  const isOwner = userContext?.entityType === "Owner";
+  const isOwner = !!userContext?.roles?.includes("Owner");
   const { owner, isError, mutate } = useOwner(
     isOwner ? userContext?.id : undefined,
   );

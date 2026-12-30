@@ -17,6 +17,9 @@ namespace RentCRL.Domain.Contracts
         public static readonly Error TenantAlreadyAssigned =
             new("TenantAlreadyAssigned", "A tenant is already assigned to this contract");
 
+        public static readonly Error OwnerCannotBeTenant =
+            new("OwnerCannotBeTenant", "The owner cannot be the tenant of their own property");
+
         public static readonly Error InvitationEmailMismatch =
             new("InvitationEmailMismatch", "Invitation is not addressed to this email");
 

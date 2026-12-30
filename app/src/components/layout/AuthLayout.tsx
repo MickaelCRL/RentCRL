@@ -11,7 +11,7 @@ interface AuthLayoutProps {
   children: ReactNode;
 }
 
-// Frame for public / onboarding pages (select role, registration, invitation):
+// Frame for public / onboarding pages (registration, welcome, invitation):
 // centered card, no application navigation.
 function AuthLayout({
   title,

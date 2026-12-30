@@ -1,6 +1,7 @@
 import { Skeleton } from "@mui/material";
 import { useNavigate, useParams } from "react-router-dom";
 import ContractForm from "../../components/contracts/ContractForm";
+import RentHistory from "../../components/contracts/RentHistory";
 import ErrorState from "../../components/ui/ErrorState";
 import PageHeader from "../../components/ui/PageHeader";
 import { useNotification } from "../../contexts/NotificationContext";
@@ -60,14 +61,19 @@ function EditContractPage() {
     }
 
     return (
-      <ContractForm
-        key={contract.id}
-        properties={properties ?? []}
-        initialContract={contract}
-        submitLabel="Enregistrer"
-        onSubmit={handleSubmit}
-        onCancel={() => navigate("/contracts")}
-      />
+      <>
+        <ContractForm
+          key={contract.id}
+          properties={properties ?? []}
+          initialContract={contract}
+          submitLabel="Enregistrer"
+          onSubmit={handleSubmit}
+          onCancel={() => navigate("/contracts")}
+        />
+        {contract.rents && contract.rents.length > 1 && (
+          <RentHistory rents={contract.rents} />
+        )}
+      </>
     );
   };
 

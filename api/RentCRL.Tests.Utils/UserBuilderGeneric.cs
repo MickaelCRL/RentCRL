@@ -12,7 +12,6 @@ namespace RentCRL.Tests.Utils
         protected string _lastName;
         protected string _email;
         protected string _phoneNumber;
-        protected string _userType;
 
         protected UserBuilderGeneric()
         {
@@ -22,7 +21,6 @@ namespace RentCRL.Tests.Utils
             _lastName = _fixture.Create<string>();
             _email = _fixture.CreateEmail();
             _phoneNumber = _fixture.CreatePhoneNumber();
-            _userType = nameof(Owner);
         }
 
         protected abstract TBuilder GetBuilder();
@@ -53,10 +51,5 @@ namespace RentCRL.Tests.Utils
             return GetBuilder();
         }
 
-        public TBuilder WithUsertype(string userType) 
-        {
-            _userType = userType;
-            return GetBuilder();
-        }
     }
 }

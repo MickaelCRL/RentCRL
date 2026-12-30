@@ -39,7 +39,7 @@ namespace RentCRL.Presentation.Users
             var result = await ownerService.GetOwnerByIdAsync(ownerId);
 
             if (result.IsSuccess)
-                return Results.Ok(result.Value.ToModel());
+                return Results.Ok(result.Value.ToOwnerModel());
 
             if (result.Error == UserErrors.CouldNotFindUserWithId)
                 return Results.NotFound();
@@ -69,13 +69,11 @@ namespace RentCRL.Presentation.Users
                 ownerModel.LastName,
                 ownerModel.PhoneNumber,
                 ownerModel.Address.ToAddress(),
-                ownerModel.CompanyName,
-                ownerModel.Siren,
-                ownerModel.TradeRegisterCity
+                OwnerExtensions.ToCompany(ownerModel.CompanyName, ownerModel.Siren, ownerModel.TradeRegisterCity)
             );
 
             if (result.IsSuccess)
-                return Results.Ok(result.Value.ToModel());
+                return Results.Ok(result.Value.ToOwnerModel());
 
             if (result.Error == UserErrors.CouldNotFindUserWithId)
                 return Results.NotFound();
@@ -104,18 +102,16 @@ namespace RentCRL.Presentation.Users
                 email,
                 ownerModel.PhoneNumber,
                 ownerModel.Address.ToAddress(),
-                ownerModel.CompanyName,
-                ownerModel.Siren,
-                ownerModel.TradeRegisterCity
+                OwnerExtensions.ToCompany(ownerModel.CompanyName, ownerModel.Siren, ownerModel.TradeRegisterCity)
             );
 
             if (result.IsSuccess)
             {
-                var newOwner = result.Value.ToModel();
+                var newOwner = result.Value.ToOwnerModel();
                 return Results.Ok(newOwner);
             }
 
-            if (result.Error == UserErrors.EmailAlreadyExists)
+            if (result.Error == UserErrors.OwnerProfileAlreadyExists)
                 return Results.Conflict();
 
             return Results.Problem(statusCode: StatusCodes.Status500InternalServerError);

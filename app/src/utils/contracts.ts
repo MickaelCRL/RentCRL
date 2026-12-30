@@ -6,7 +6,6 @@ interface LeaseDates {
   endDate?: string | null;
 }
 
-// The API returns lease dates at midnight: only the calendar day matters
 export function getDay(date?: string | null) {
   return date?.slice(0, 10) ?? "";
 }
@@ -24,6 +23,8 @@ export function isCurrent(lease: LeaseDates, today = toDateInputValue()) {
 const conflictMessages: Record<string, string> = {
   TenantAlreadyAssigned:
     "Le locataire a déjà accepté l'invitation : son email ne peut plus être modifié.",
+  OwnerCannotBeTenant:
+    "Cette adresse est la vôtre : indiquez celle de votre locataire.",
   EndDateBeforeStartDate: "La fin du bail doit être après le début.",
   ContractHasRentPaymentsAfterEndDate:
     "Un loyer déjà marqué payé couvre des jours après cette date. Annulez ce paiement dans Loyers, puis réessayez : le montant sera recalculé au prorata.",

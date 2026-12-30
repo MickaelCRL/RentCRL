@@ -1,3 +1,5 @@
+import Rent from "./Rent";
+
 interface Contract {
   id?: string;
   propertyId?: string;
@@ -11,6 +13,8 @@ interface Contract {
   familyAllowanceFundAmount?: number;
   // First month (yyyy-MM) of the current amounts, empty when they never changed
   amountsApplyFrom?: string | null;
+  // Read only: successive rents of the lease, oldest first
+  rents?: Rent[];
   startDate?: string;
   endDate?: string;
   note?: string;

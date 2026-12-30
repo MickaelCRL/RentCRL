@@ -23,19 +23,19 @@ namespace RentCRL.Application.Properties
             _contractRepository = contractRepository;
         }
 
-        public async Task<Result<Property>> CreatePropertyAsync(string name, decimal surface, string status, Address address, Guid ownerId)
+        public async Task<Result<Property>> CreatePropertyAsync(string name, decimal surface, Address address, Guid ownerId)
         {
-            var property = new Property(_guidProvider.NewGuid(), name, surface, status, address, ownerId);
+            var property = new Property(_guidProvider.NewGuid(), name, surface, address, ownerId);
             return await _propertyRepository.AddAsync(property);
         }
 
-        public async Task<Result<Property>> UpdatePropertyAsync(Guid propertyId, string name, decimal surface, string status, Address address)
+        public async Task<Result<Property>> UpdatePropertyAsync(Guid propertyId, string name, decimal surface, Address address)
         {
             var property = await _propertyRepository.GetByIdAsync(propertyId);
             if (property == null)
                 return PropertyErrors.CouldNotFoundPropertyById;
 
-            return await _propertyRepository.UpdatePropertyAsync(propertyId, name, surface, status, address);
+            return await _propertyRepository.UpdatePropertyAsync(propertyId, name, surface, address);
         }
 
         public async Task<Result<Property>> GetPropertyByIdAsync(Guid propertyId)

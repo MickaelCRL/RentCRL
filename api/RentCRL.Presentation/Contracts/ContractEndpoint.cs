@@ -9,6 +9,7 @@ using RentCRL.Application.Invitations;
 using RentCRL.Application.PaymentAccounts;
 using RentCRL.Application.Properties;
 using RentCRL.Application.Users;
+using RentCRL.Domain.Base;
 using RentCRL.Domain.Contracts;
 using RentCRL.Domain.RentPayments;
 using RentCRL.Presentation.Users;
@@ -141,6 +142,7 @@ namespace RentCRL.Presentation.Contracts
             Guid contractId,
             IOwnerService ownerService,
             IContractService contractService,
+            IDateTimeProvider dateTimeProvider,
             ClaimsPrincipal user
         )
         {
@@ -155,7 +157,7 @@ namespace RentCRL.Presentation.Contracts
                 if (result.Value.OwnerId != ownerId)
                     return Results.Forbid();
 
-                var contract = result.Value.ToModel();
+                var contract = result.Value.ToModel(dateTimeProvider);
                 return Results.Ok(contract);
             }
 
@@ -172,6 +174,7 @@ namespace RentCRL.Presentation.Contracts
             IOwnerService ownerService,
             IContractService contractService,
             IValidator<UpdateContractModel> validator,
+            IDateTimeProvider dateTimeProvider,
             ClaimsPrincipal user
         )
         {
@@ -212,7 +215,7 @@ namespace RentCRL.Presentation.Contracts
 
             if (result.IsSuccess)
             {
-                var contract = result.Value.ToModel();
+                var contract = result.Value.ToModel(dateTimeProvider);
                 return Results.Ok(contract);
             }
 
@@ -220,6 +223,7 @@ namespace RentCRL.Presentation.Contracts
                 return Results.NotFound();
 
             if (result.Error == ContractErrors.TenantAlreadyAssigned
+                || result.Error == ContractErrors.OwnerCannotBeTenant
                 || result.Error == ContractErrors.EndDateBeforeStartDate
                 || result.Error == ContractErrors.ContractHasRentPaymentsAfterEndDate)
                 return Results.Conflict(new { code = result.Error.Code });
@@ -268,6 +272,7 @@ namespace RentCRL.Presentation.Contracts
             Guid ownerId,
             IOwnerService ownerService,
             IContractService contractService,
+            IDateTimeProvider dateTimeProvider,
             ClaimsPrincipal user
         )
         {
@@ -279,7 +284,7 @@ namespace RentCRL.Presentation.Contracts
 
             if (result.IsSuccess)
             {
-                var contracts = result.Value.Select(c => c.ToModel()).ToList();
+                var contracts = result.Value.Select(c => c.ToModel(dateTimeProvider)).ToList();
                 return Results.Ok(contracts);
             }
 
@@ -294,6 +299,7 @@ namespace RentCRL.Presentation.Contracts
             IPropertyService propertyService,
             IPaymentAccountService paymentAccountService,
             IValidator<ContractModel> validator,
+            IDateTimeProvider dateTimeProvider,
             ClaimsPrincipal user
         )
         {
@@ -327,9 +333,12 @@ namespace RentCRL.Presentation.Contracts
                 // The lease is created even if its IBAN cannot be issued now: the payment account page issues the missing ones
                 await paymentAccountService.IssueVirtualIbansAsync(ownerId);
 
-                var newContract = result.Value.ToModel();
+                var newContract = result.Value.ToModel(dateTimeProvider);
                 return Results.Ok(newContract);
             }
+
+            if (result.Error == ContractErrors.OwnerCannotBeTenant)
+                return Results.Conflict(new { code = result.Error.Code });
 
             return Results.Problem(statusCode: StatusCodes.Status500InternalServerError);
         }

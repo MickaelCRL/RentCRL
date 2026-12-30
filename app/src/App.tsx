@@ -33,9 +33,9 @@ function App() {
       navigate(`/invite?contractId=${pendingContractId}`);
     } else if (userSwr) {
       setUserContext(userSwr);
-      navigate("/dashboard");
+      navigate(userSwr.roles?.length ? "/dashboard" : "/welcome");
     } else if (isNotFound) {
-      navigate("/select-role");
+      navigate("/registration");
     }
   }, [isAuthenticated, isLoading, isLoadingSwr, userSwr, isNotFound, email, navigate, setUserContext]);
 

@@ -27,8 +27,8 @@ import {
 const conflictMessages: Record<string, string> = {
   TenantAlreadyAssigned:
     "Ce bail est déjà rattaché à un autre compte locataire.",
-  EmailAlreadyUsedByOwner:
-    "Cette adresse email est déjà utilisée par un compte propriétaire. Demandez à votre propriétaire de vous inviter avec une autre adresse.",
+  OwnerCannotBeTenant:
+    "Vous êtes le propriétaire de ce logement : vous ne pouvez pas en être aussi le locataire.",
 };
 
 function InvitePage() {
@@ -41,7 +41,7 @@ function InvitePage() {
     loginWithRedirect,
     logout,
   } = useAuth0();
-  const { setUserContext } = useUserContext();
+  const { setUserContext, setActiveRole } = useUserContext();
   const navigate = useNavigate();
 
   const { invitation, isLoading, errorStatus, isError } = useInvitation(
@@ -105,6 +105,7 @@ function InvitePage() {
         }),
       });
       clearPendingInvitation();
+      setActiveRole("Tenant");
       setUserContext(tenant);
       navigate("/dashboard");
     } catch (error) {

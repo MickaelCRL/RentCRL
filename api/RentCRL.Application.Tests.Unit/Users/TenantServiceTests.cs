@@ -10,16 +10,16 @@ namespace RentCRL.Application.Tests.Unit.Users
 {
     public class TenantServiceTests
     {
-        private Mock<ITenantRepository> _tenantRepositoryMock;
+        private Mock<IUserRepository> _userRepositoryMock;
         private Mock<IContractRepository> _contractRepositoryMock;
         private TenantService _tenantService;
 
         [SetUp]
         public void Setup()
         {
-            _tenantRepositoryMock = new Mock<ITenantRepository>();
+            _userRepositoryMock = new Mock<IUserRepository>();
             _contractRepositoryMock = new Mock<IContractRepository>();
-            _tenantService = new TenantService(_tenantRepositoryMock.Object, _contractRepositoryMock.Object);
+            _tenantService = new TenantService(_userRepositoryMock.Object, _contractRepositoryMock.Object);
         }
 
         [Test, AutoData]
@@ -30,7 +30,7 @@ namespace RentCRL.Application.Tests.Unit.Users
                 .WithId(id)
                 .Create();
 
-            _tenantRepositoryMock
+            _userRepositoryMock
                 .Setup(r => r.GetByIdAsync(id))
                 .ReturnsAsync(tenant);
 
@@ -42,13 +42,24 @@ namespace RentCRL.Application.Tests.Unit.Users
         [Test, AutoData]
         public async Task GetTenantByIdAsync_TenantNotExist_ReturnFailure(Guid id)
         {
-            _tenantRepositoryMock
+            _userRepositoryMock
                 .Setup(r => r.GetByIdAsync(id))
-                .ReturnsAsync((Tenant)null);
+                .ReturnsAsync((User)null);
 
             var response = await _tenantService.GetTenantByIdAsync(id);
 
             response.IsSuccess.ShouldBeFalse();
+            response.Error.ShouldBe(UserErrors.CouldNotFindUserWithId);
+        }
+
+        [Test]
+        public async Task GetTenantByIdAsync_UserIsOnlyOwner_ReturnFailure()
+        {
+            var owner = OwnerBuilder.Build().Create();
+            _userRepositoryMock.Setup(r => r.GetByIdAsync(owner.Id)).ReturnsAsync(owner);
+
+            var response = await _tenantService.GetTenantByIdAsync(owner.Id);
+
             response.Error.ShouldBe(UserErrors.CouldNotFindUserWithId);
         }
 
@@ -71,7 +82,7 @@ namespace RentCRL.Application.Tests.Unit.Users
                 .Setup(r => r.GetContractsByOwnerIdAsync(ownerId))
                 .ReturnsAsync(contracts);
 
-            _tenantRepositoryMock
+            _userRepositoryMock
                 .Setup(r => r.GetByIdsAsync(It.Is<List<Guid>>(ids => ids.Count == 1 && ids[0] == tenantId)))
                 .ReturnsAsync([tenant]);
 
@@ -97,7 +108,7 @@ namespace RentCRL.Application.Tests.Unit.Users
 
             response.IsSuccess.ShouldBeTrue();
             response.Value.ShouldBeEmpty();
-            _tenantRepositoryMock.Verify(r => r.GetByIdsAsync(It.IsAny<List<Guid>>()), Times.Never);
+            _userRepositoryMock.Verify(r => r.GetByIdsAsync(It.IsAny<List<Guid>>()), Times.Never);
         }
 
         [Test, AutoData]
@@ -106,12 +117,12 @@ namespace RentCRL.Application.Tests.Unit.Users
             var tenant = TenantBuilder.Build().Create();
             var updatedTenant = TenantBuilder.Build().Create();
 
-            _tenantRepositoryMock
+            _userRepositoryMock
                 .Setup(r => r.GetByIdAsync(tenant.Id))
                 .ReturnsAsync(tenant);
 
-            _tenantRepositoryMock
-                .Setup(r => r.UpdateTenantAsync(tenant.Id, firstName, lastName, phoneNumber))
+            _userRepositoryMock
+                .Setup(r => r.UpdateUserAsync(tenant.Id, firstName, lastName, phoneNumber))
                 .ReturnsAsync(updatedTenant);
 
             var response = await _tenantService.UpdateTenantAsync(tenant.Id, firstName, lastName, phoneNumber);
@@ -122,9 +133,9 @@ namespace RentCRL.Application.Tests.Unit.Users
         [Test, AutoData]
         public async Task UpdateTenantAsync_TenantNotExist_ReturnFailure(Guid id, string firstName, string lastName, string phoneNumber)
         {
-            _tenantRepositoryMock
+            _userRepositoryMock
                 .Setup(r => r.GetByIdAsync(id))
-                .ReturnsAsync((Tenant)null);
+                .ReturnsAsync((User)null);
 
             var response = await _tenantService.UpdateTenantAsync(id, firstName, lastName, phoneNumber);
 

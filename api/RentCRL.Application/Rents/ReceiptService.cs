@@ -17,8 +17,7 @@ namespace RentCRL.Application.Rents
 
         private readonly IDateTimeProvider _dateTimeProvider;
         private readonly IRentPaymentRepository _rentPaymentRepository;
-        private readonly IOwnerRepository _ownerRepository;
-        private readonly ITenantRepository _tenantRepository;
+        private readonly IUserRepository _userRepository;
         private readonly IPropertyRepository _propertyRepository;
         private readonly IContractRepository _contractRepository;
         private readonly IReceiptGenerator _receiptGenerator;
@@ -27,8 +26,7 @@ namespace RentCRL.Application.Rents
         public ReceiptService(
             IDateTimeProvider dateTimeProvider,
             IRentPaymentRepository rentPaymentRepository,
-            IOwnerRepository ownerRepository,
-            ITenantRepository tenantRepository,
+            IUserRepository userRepository,
             IPropertyRepository propertyRepository,
             IContractRepository contractRepository,
             IReceiptGenerator receiptGenerator,
@@ -37,8 +35,7 @@ namespace RentCRL.Application.Rents
         {
             _dateTimeProvider = dateTimeProvider;
             _rentPaymentRepository = rentPaymentRepository;
-            _ownerRepository = ownerRepository;
-            _tenantRepository = tenantRepository;
+            _userRepository = userRepository;
             _propertyRepository = propertyRepository;
             _contractRepository = contractRepository;
             _receiptGenerator = receiptGenerator;
@@ -87,7 +84,7 @@ namespace RentCRL.Application.Rents
             if (contract?.ElectronicReceiptAcceptedAt == null)
                 return Result.Failure(RentPaymentErrors.ElectronicReceiptNotAccepted);
 
-            var tenant = await _tenantRepository.GetByIdAsync(rentPayment.TenantId);
+            var tenant = await _userRepository.GetByIdAsync(rentPayment.TenantId);
             if (tenant == null)
                 return Result.Failure(UserErrors.CouldNotFindUserWithId);
 
@@ -114,11 +111,11 @@ namespace RentCRL.Application.Rents
 
         private async Task<Result<ReceiptFile>> BuildReceiptFileAsync(RentPayment rentPayment)
         {
-            var owner = await _ownerRepository.GetByIdAsync(rentPayment.OwnerId);
-            if (owner == null)
+            var owner = await _userRepository.GetByIdAsync(rentPayment.OwnerId);
+            if (owner?.OwnerProfile == null)
                 return UserErrors.CouldNotFindUserWithId;
 
-            var tenant = await _tenantRepository.GetByIdAsync(rentPayment.TenantId);
+            var tenant = await _userRepository.GetByIdAsync(rentPayment.TenantId);
             if (tenant == null)
                 return UserErrors.CouldNotFindUserWithId;
 
@@ -126,33 +123,33 @@ namespace RentCRL.Application.Rents
             if (property == null)
                 return PropertyErrors.CouldNotFoundPropertyById;
 
+            var company = owner.OwnerProfile.Company;
             var receipt = new RentReceipt(
-                owner.FullName,
-                owner.Address,
-                $"{tenant.FirstName} {tenant.LastName}",
+                owner.LandlordName,
+                owner.OwnerProfile.Address,
+                tenant.FullName,
                 property.Name,
                 property.Address,
-                DateOnly.FromDateTime(rentPayment.OccupancyStart.Date),
-                DateOnly.FromDateTime(rentPayment.OccupancyEnd.Date),
-                rentPayment.Rent,
+                rentPayment.OccupancyStart,
+                rentPayment.OccupancyEnd,
+                rentPayment.Amount,
                 rentPayment.Charges,
                 rentPayment.FamilyAllowanceFundAmount,
                 FrenchCalendar.ToFrenchDate(rentPayment.PaidAt),
                 FrenchCalendar.Today(_dateTimeProvider),
-                owner.CompanyName == null ? null : $"{owner.FirstName} {owner.LastName}",
-                owner.Siren,
-                owner.TradeRegisterCity
+                company == null ? null : owner.FullName,
+                company?.Siren,
+                company?.TradeRegisterCity
             );
 
             var content = _receiptGenerator.GenerateReceipt(receipt);
             return new ReceiptFile($"quittance-loyer-{rentPayment.Period}.pdf", content);
         }
 
-        private static EmailMessage BuildReceiptEmail(RentPayment rentPayment, Tenant tenant, ReceiptFile receiptFile)
+        private static EmailMessage BuildReceiptEmail(RentPayment rentPayment, User tenant, ReceiptFile receiptFile)
         {
-            RentPeriod.TryParse(rentPayment.Period, out var period);
-            var monthLabel = period.FirstDay.ToString("MMMM yyyy", French);
-            var tenantName = WebUtility.HtmlEncode($"{tenant.FirstName} {tenant.LastName}");
+            var monthLabel = rentPayment.Period.FirstDay.ToString("MMMM yyyy", French);
+            var tenantName = WebUtility.HtmlEncode(tenant.FullName);
 
             var subject = $"Votre quittance de loyer – {monthLabel}";
             var htmlContent = $"""
@@ -166,7 +163,7 @@ namespace RentCRL.Application.Rents
 
             return new EmailMessage(
                 tenant.Email,
-                $"{tenant.FirstName} {tenant.LastName}",
+                tenant.FullName,
                 subject,
                 htmlContent,
                 [new EmailAttachment(receiptFile.FileName, receiptFile.Content)]

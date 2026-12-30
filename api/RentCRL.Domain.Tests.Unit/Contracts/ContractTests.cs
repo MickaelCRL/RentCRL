@@ -1,252 +1,95 @@
-﻿using AutoFixture.NUnit3;
-using RentCRL.Domain.Contracts;
+﻿using RentCRL.Domain.Contracts;
+using RentCRL.Domain.RentPayments;
 using Shouldly;
-using System;
 
 namespace RentCRL.Domain.Tests.Unit.Contracts
 {
     [TestFixture]
     public class ContractTests
     {
-        private const decimal Charges = 50m;
+        private static readonly Guid OwnerId = Guid.NewGuid();
+        private static readonly Guid PropertyId = Guid.NewGuid();
+        private static readonly DateOnly StartDate = new(2026, 1, 15);
+
+        private static Rent CreateRent(int month) => new(Guid.NewGuid(), new RentPeriod(2026, month), 800m, 50m, 200m, RentChangeReason.Initial);
 
         #region Constructor
 
-        [Test, AutoData]
-        public void Constructor_ValidArgument_CreateContract
-        (
-            Guid id,
-            Guid ownerId,
-            Guid propertyId,
-            Guid? tenantId,
-            string tenantEmail,
-            decimal rent,
-            decimal deposit,
-            decimal familyAllowanceFundAmount,
-            string note
-        )
+        [Test]
+        public void Constructor_ValidArgument_CreateContract()
         {
-            // Arrange
-            rent = Math.Abs(rent) + 1;
-            deposit = Math.Abs(deposit);
-            familyAllowanceFundAmount = Math.Abs(familyAllowanceFundAmount);
-            var startDate = DateTimeOffset.UtcNow;
-            var endDate = startDate.AddYears(1);
+            var id = Guid.NewGuid();
+            var tenantId = Guid.NewGuid();
+            var endDate = StartDate.AddYears(1);
+            var (january, march) = (CreateRent(1), CreateRent(3));
 
-            // Act
-            var contract = new Contract(id, ownerId, propertyId, tenantId, tenantEmail, rent, Charges, deposit, familyAllowanceFundAmount, startDate, endDate, note);
+            var contract = new Contract(id, OwnerId, PropertyId, tenantId, "tenant@example.com", [march, january], 800m, StartDate, endDate, "note");
 
-            // Assert
-            contract.ShouldNotBeNull();
-            contract.OwnerId.ShouldBe(ownerId);
-            contract.PropertyId.ShouldBe(propertyId);
+            contract.Id.ShouldBe(id);
+            contract.OwnerId.ShouldBe(OwnerId);
+            contract.PropertyId.ShouldBe(PropertyId);
             contract.TenantId.ShouldBe(tenantId);
-            contract.TenantEmail.ShouldBe(tenantEmail);
-            contract.Rent.ShouldBe(rent);
-            contract.Charges.ShouldBe(Charges);
-            contract.Deposit.ShouldBe(deposit);
-            contract.FamilyAllowanceFundAmount.ShouldBe(familyAllowanceFundAmount);
-            contract.StartDate.ShouldBe(startDate);
+            contract.TenantEmail.ShouldBe("tenant@example.com");
+            contract.Rents.ShouldBe([january, march]);
+            contract.Deposit.ShouldBe(800m);
+            contract.StartDate.ShouldBe(StartDate);
             contract.EndDate.ShouldBe(endDate);
-            contract.Note.ShouldBe(note);
+            contract.Note.ShouldBe("note");
             contract.EntityType.ShouldBe(nameof(Contract));
         }
 
-        [Test, AutoData]
-        public void Constructor_EmptyOwnerId_ThrowArgumentException
-        (
-            Guid id,
-            Guid propertyId,
-            Guid? tenantId,
-            string tenantEmail,
-            decimal rent,
-            decimal deposit,
-            decimal familyAllowanceFundAmount,
-            DateTimeOffset startDate,
-            DateTimeOffset? endDate,
-            string note
-        )
+        [Test]
+        public void Constructor_EmptyOwnerId_ThrowArgumentException()
         {
-            Guid ownerId = Guid.Empty;
-
-            var action = () =>
-            {
-                var contract = new Contract(id, ownerId, propertyId, tenantId, tenantEmail, rent, Charges, deposit, familyAllowanceFundAmount, startDate, endDate, note);
-            };
-
-            action.ShouldThrow<ArgumentException>();
+            ShouldThrow(() => new Contract(Guid.NewGuid(), Guid.Empty, PropertyId, null, "tenant@example.com", [CreateRent(1)], 0m, StartDate, null, null));
         }
 
-        [Test, AutoData]
-        public void Constructor_EmptyPropertyId_ThrowArgumentException
-        (
-            Guid id,
-            Guid ownerId,
-            Guid? tenantId,
-            string tenantEmail,
-            decimal rent,
-            decimal deposit,
-            decimal familyAllowanceFundAmount,
-            DateTimeOffset startDate,
-            DateTimeOffset? endDate,
-            string note
-        )
+        [Test]
+        public void Constructor_EmptyPropertyId_ThrowArgumentException()
         {
-            Guid propertyId = Guid.Empty;
-
-            var action = () =>
-            {
-                var contract = new Contract(id, ownerId, propertyId, tenantId, tenantEmail, rent, Charges, deposit, familyAllowanceFundAmount, startDate, endDate, note);
-            };
-
-            action.ShouldThrow<ArgumentException>();
+            ShouldThrow(() => new Contract(Guid.NewGuid(), OwnerId, Guid.Empty, null, "tenant@example.com", [CreateRent(1)], 0m, StartDate, null, null));
         }
 
-        [Test, AutoData]
-        public void Constructor_NullOrEmptyTenantEmail_ThrowArgumentException
-        (
-            Guid id,
-            Guid ownerId,
-            Guid propertyId,
-            Guid? tenantId,
-            decimal rent,
-            decimal deposit,
-            decimal familyAllowanceFundAmount,
-            DateTimeOffset startDate,
-            DateTimeOffset? endDate,
-            string note
-        )
+        [Test]
+        public void Constructor_OwnerIsTenant_ThrowArgumentException()
         {
-            string tenantEmail = string.Empty;
-
-            var action = () =>
-            {
-                var contract = new Contract(id, ownerId, propertyId, tenantId, tenantEmail, rent, Charges, deposit, familyAllowanceFundAmount, startDate, endDate, note);
-            };
-
-            action.ShouldThrow<ArgumentException>();
+            ShouldThrow(() => new Contract(Guid.NewGuid(), OwnerId, PropertyId, OwnerId, "tenant@example.com", [CreateRent(1)], 0m, StartDate, null, null));
         }
 
-        [Test, AutoData]
-        public void Constructor_NegativeOrZeroRent_ThrowArgumentException
-        (
-            Guid id,
-            Guid ownerId,
-            Guid propertyId,
-            Guid? tenantId,
-            string tenantEmail,
-            decimal deposit,
-            decimal familyAllowanceFundAmount,
-            DateTimeOffset startDate,
-            DateTimeOffset? endDate,
-            string note
-        )
+        [Test]
+        public void Constructor_NullOrEmptyTenantEmail_ThrowArgumentException()
         {
-            decimal rent = 0;
-
-            var action = () =>
-            {
-                var contract = new Contract(id, ownerId, propertyId, tenantId, tenantEmail, rent, Charges, deposit, familyAllowanceFundAmount, startDate, endDate, note);
-            };
-
-            action.ShouldThrow<ArgumentException>();
+            ShouldThrow(() => new Contract(Guid.NewGuid(), OwnerId, PropertyId, null, string.Empty, [CreateRent(1)], 0m, StartDate, null, null));
         }
 
-        [Test, AutoData]
-        public void Constructor_NegativeCharges_ThrowArgumentException
-        (
-            Guid id,
-            Guid ownerId,
-            Guid propertyId,
-            Guid? tenantId,
-            string tenantEmail,
-            string note
-        )
+        [Test]
+        public void Constructor_NegativeDeposit_ThrowArgumentException()
         {
-            var startDate = DateTimeOffset.UtcNow;
-
-            var action = () =>
-            {
-                var contract = new Contract(id, ownerId, propertyId, tenantId, tenantEmail, 800m, -1m, 0m, 0m, startDate, null, note);
-            };
-
-            action.ShouldThrow<ArgumentException>();
+            ShouldThrow(() => new Contract(Guid.NewGuid(), OwnerId, PropertyId, null, "tenant@example.com", [CreateRent(1)], -100m, StartDate, null, null));
         }
 
-        [Test, AutoData]
-        public void Constructor_NegativeDeposit_ThrowArgumentException
-        (
-            Guid id,
-            Guid ownerId,
-            Guid propertyId,
-            Guid? tenantId,
-            string tenantEmail,
-            decimal rent,
-            decimal familyAllowanceFundAmount,
-            DateTimeOffset startDate,
-            DateTimeOffset? endDate,
-            string note
-        )
+        [Test]
+        public void Constructor_DefaultStartDate_ThrowArgumentException()
         {
-            decimal deposit = -100;
-
-            var action = () =>
-            {
-                var contract = new Contract(id, ownerId, propertyId, tenantId, tenantEmail, rent, Charges, deposit, familyAllowanceFundAmount, startDate, endDate, note);
-            };
-
-            action.ShouldThrow<ArgumentException>();
+            ShouldThrow(() => new Contract(Guid.NewGuid(), OwnerId, PropertyId, null, "tenant@example.com", [CreateRent(1)], 0m, default, null, null));
         }
 
-        [Test, AutoData]
-        public void Constructor_DefaultStartDate_ThrowArgumentException
-        (
-            Guid id,
-            Guid ownerId,
-            Guid propertyId,
-            Guid? tenantId,
-            string tenantEmail,
-            decimal rent,
-            decimal deposit,
-            decimal familyAllowanceFundAmount,
-            DateTimeOffset? endDate,
-            string note
-        )
+        [Test]
+        public void Constructor_EndDateBeforeStartDate_ThrowArgumentException()
         {
-            DateTimeOffset startDate = default;
-
-            var action = () =>
-            {
-                var contract = new Contract(id, ownerId, propertyId, tenantId, tenantEmail, Math.Abs(rent) + 1, Charges, Math.Abs(deposit), Math.Abs(familyAllowanceFundAmount), startDate, endDate, note);
-            };
-
-            action.ShouldThrow<ArgumentException>();
+            ShouldThrow(() => new Contract(Guid.NewGuid(), OwnerId, PropertyId, null, "tenant@example.com", [CreateRent(1)], 0m, StartDate, StartDate.AddDays(-1), null));
         }
 
-        [Test, AutoData]
-        public void Constructor_EndDateBeforeStartDate_ThrowArgumentException
-        (
-            Guid id,
-            Guid ownerId,
-            Guid propertyId,
-            Guid? tenantId,
-            string tenantEmail,
-            decimal rent,
-            decimal deposit,
-            decimal familyAllowanceFundAmount,
-            string note
-        )
+        // No rent, no rent for the first month, then two rents for the same month
+        [TestCase()]
+        [TestCase(2)]
+        [TestCase(1, 3, 3)]
+        public void Constructor_InvalidRents_ThrowArgumentException(params int[] months)
         {
-            DateTimeOffset startDate = DateTimeOffset.UtcNow;
-            DateTimeOffset endDate = startDate.AddDays(-1);
-
-            var action = () =>
-            {
-                var contract = new Contract(id, ownerId, propertyId, tenantId, tenantEmail, Math.Abs(rent) + 1, Charges, Math.Abs(deposit), Math.Abs(familyAllowanceFundAmount), startDate, endDate, note);
-            };
-
-            action.ShouldThrow<ArgumentException>();
+            ShouldThrow(() => new Contract(Guid.NewGuid(), OwnerId, PropertyId, null, "tenant@example.com", months.Select(CreateRent).ToList(), 0m, StartDate, null, null));
         }
+
+        private static void ShouldThrow(Action action) => action.ShouldThrow<ArgumentException>();
 
         #endregion
     }

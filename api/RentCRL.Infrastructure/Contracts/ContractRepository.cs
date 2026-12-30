@@ -77,70 +77,57 @@ namespace RentCRL.Infrastructure.Contracts
             return results;
         }
 
+        // Leases waiting for this tenant to accept the invitation
+        public async Task<List<Contract>> GetPendingContractsByTenantEmailAsync(string tenantEmail)
+        {
+            var lowerCaseEmail = tenantEmail.ToLowerInvariant();
+            var feedIterator = GetContainer().GetItemLinqQueryable<Contract>(
+                              requestOptions: new QueryRequestOptions
+                              {
+                                  PartitionKey = null
+                              })
+                              .Where(c => c.TenantEmail.ToLower() == lowerCaseEmail && c.TenantId == null && c.EntityType == nameof(Contract))
+                              .ToFeedIterator();
+
+            var results = new List<Contract>();
+
+            while (feedIterator.HasMoreResults)
+            {
+                var response = await feedIterator.ReadNextAsync();
+                results.AddRange(response);
+            }
+
+            return results;
+        }
+
         public async Task<Contract> AssignTenantAsync(Guid contractId, Guid tenantId)
         {
-            var stringId = contractId.ToString();
-            var patchOperations = new List<PatchOperation>
-            {
-                PatchOperation.Set("/TenantId", tenantId),
-            };
-
-            var response = await GetContainer().PatchItemAsync<Contract>(
-                id: stringId,
-                partitionKey: new PartitionKey(stringId),
-                patchOperations
-            );
-
-            return response;
+            return await PatchAsync(contractId,
+            [
+                PatchOperation.Set("/tenantId", tenantId),
+            ]);
         }
 
         public async Task<Contract> AssignVirtualIbanAsync(Guid contractId, VirtualIban virtualIban)
         {
-            var stringId = contractId.ToString();
-            var response = await GetContainer().PatchItemAsync<Contract>(
-                id: stringId,
-                partitionKey: new PartitionKey(stringId),
-                [PatchOperation.Set("/VirtualIban", virtualIban)]
-            );
-
-            return response;
+            return await PatchAsync(contractId, [PatchOperation.Set("/virtualIban", virtualIban)]);
         }
 
         public async Task<Contract> AcceptElectronicReceiptAsync(Guid contractId, DateTimeOffset acceptedAt)
         {
-            var stringId = contractId.ToString();
-            var response = await GetContainer().PatchItemAsync<Contract>(
-                id: stringId,
-                partitionKey: new PartitionKey(stringId),
-                [PatchOperation.Set("/ElectronicReceiptAcceptedAt", acceptedAt)]
-            );
-
-            return response;
+            return await PatchAsync(contractId, [PatchOperation.Set("/electronicReceiptAcceptedAt", acceptedAt)]);
         }
 
-        public async Task<Contract> UpdateContractAsync(Guid contractId, string tenantEmail, decimal rent, decimal charges, decimal deposit, decimal familyAllowanceFundAmount, List<PreviousRent> previousRents, DateTimeOffset? endDate, string note)
+        public async Task<Contract> UpdateContractAsync(Guid contractId, string tenantEmail, List<Rent> rents, decimal deposit, DateOnly? endDate, string note)
         {
-            var stringId = contractId.ToString();
-            // Set instead of Replace: contracts created before charges or rent changes existed have no such paths
-            var patchOperations = new List<PatchOperation>
-            {
-                PatchOperation.Set("/TenantEmail", tenantEmail),
-                PatchOperation.Set("/Rent", rent),
-                PatchOperation.Set("/Charges", charges),
-                PatchOperation.Set("/Deposit", deposit),
-                PatchOperation.Set("/FamilyAllowanceFundAmount", familyAllowanceFundAmount),
-                PatchOperation.Set("/PreviousRents", previousRents),
-                PatchOperation.Set("/EndDate", endDate),
-                PatchOperation.Set("/Note", note),
-            };
-
-            var response = await GetContainer().PatchItemAsync<Contract>(
-                id: stringId,
-                partitionKey: new PartitionKey(stringId),
-                patchOperations
-            );
-
-            return response;
+            return await PatchAsync(contractId,
+            [
+                PatchOperation.Set("/tenantEmail", tenantEmail),
+                PatchOperation.Set("/rents", rents),
+                PatchOperation.Set("/deposit", deposit),
+                PatchOperation.Set("/endDate", endDate),
+                PatchOperation.Set("/note", note),
+            ]);
         }
     }
 }

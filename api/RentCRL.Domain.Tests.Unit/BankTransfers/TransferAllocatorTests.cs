@@ -14,22 +14,22 @@ namespace RentCRL.Domain.Tests.Unit.BankTransfers
         private static readonly DateTimeOffset IbanCreatedAt = new(2026, 1, 10, 0, 0, 0, TimeSpan.Zero);
         private int _transactionCount;
 
-        private static Contract CreateContract(decimal housingAid = 200m, DateTimeOffset? startDate = null, bool hasTenant = true) => ContractBuilder.Build()
+        private static Contract CreateContract(decimal housingAid = 200m, DateOnly? startDate = null, bool hasTenant = true) => ContractBuilder.Build()
             .WithOwnerId(OwnerId)
             .WithTenantId(hasTenant ? Guid.NewGuid() : null)
             .WithRent(800m, 50m)
             .WithFamilyAllowanceFundAmount(housingAid)
-            .WithDates(startDate ?? new DateTimeOffset(2025, 1, 1, 0, 0, 0, TimeSpan.Zero), null)
+            .WithDates(startDate ?? new DateOnly(2025, 1, 1), null)
             .WithVirtualIban("cus_1", IbanCreatedAt)
             .Create();
 
-        private BankTransfer Transfer(Contract contract, string period, decimal amount, BankTransferSource source = BankTransferSource.Tenant) => new(
+        private BankTransfer Transfer(Contract contract, RentPeriod period, decimal amount, BankTransferSource source = BankTransferSource.Tenant) => new(
             OwnerId, contract.Id, source, $"ccsbtxn_{++_transactionCount}", amount, null, null, null, IbanCreatedAt,
             [new TransferAllocation(contract.Id, period, amount)]);
 
         private static RentPayment Payment(Contract contract, int month) => new(
-            contract.Id, OwnerId, contract.TenantId!.Value, contract.PropertyId, $"2026-{month:D2}",
-            new DateTimeOffset(2026, month, 1, 0, 0, 0, TimeSpan.Zero), new DateTimeOffset(2026, month, 28, 0, 0, 0, TimeSpan.Zero),
+            contract.Id, OwnerId, contract.TenantId!.Value, contract.PropertyId, Guid.NewGuid(), new RentPeriod(2026, month),
+            new DateOnly(2026, month, 1), new DateOnly(2026, month, 28),
             800m, 50m, 200m, new DateTimeOffset(2026, month, 3, 0, 0, 0, TimeSpan.Zero));
 
         [Test]
@@ -39,7 +39,7 @@ namespace RentCRL.Domain.Tests.Unit.BankTransfers
 
             var result = TransferAllocator.AllocateTenantTransfer(contract, 650m, new DateOnly(2026, 2, 3), [], []);
 
-            result.ShouldBe([new TransferAllocation(contract.Id, "2026-02", 650m)]);
+            result.ShouldBe([new TransferAllocation(contract.Id, new RentPeriod(2026, 2), 650m)]);
         }
 
         [Test]
@@ -49,7 +49,7 @@ namespace RentCRL.Domain.Tests.Unit.BankTransfers
 
             var result = TransferAllocator.AllocateTenantTransfer(contract, 850m, new DateOnly(2026, 2, 3), [], []);
 
-            result.ShouldBe([new TransferAllocation(contract.Id, "2026-02", 850m)]);
+            result.ShouldBe([new TransferAllocation(contract.Id, new RentPeriod(2026, 2), 850m)]);
         }
 
         [Test]
@@ -57,9 +57,9 @@ namespace RentCRL.Domain.Tests.Unit.BankTransfers
         {
             var contract = CreateContract();
 
-            var result = TransferAllocator.AllocateTenantTransfer(contract, 350m, new DateOnly(2026, 2, 8), [Transfer(contract, "2026-02", 300m)], []);
+            var result = TransferAllocator.AllocateTenantTransfer(contract, 350m, new DateOnly(2026, 2, 8), [Transfer(contract, new RentPeriod(2026, 2), 300m)], []);
 
-            result.ShouldBe([new TransferAllocation(contract.Id, "2026-02", 350m)]);
+            result.ShouldBe([new TransferAllocation(contract.Id, new RentPeriod(2026, 2), 350m)]);
         }
 
         [TestCase(700)]
@@ -78,7 +78,7 @@ namespace RentCRL.Domain.Tests.Unit.BankTransfers
 
             var result = TransferAllocator.AllocateTenantTransfer(contract, 650m, new DateOnly(2026, 3, 3), [], []);
 
-            result.ShouldBe([new TransferAllocation(contract.Id, "2026-02", 650m)]);
+            result.ShouldBe([new TransferAllocation(contract.Id, new RentPeriod(2026, 2), 650m)]);
         }
 
         [Test]
@@ -86,9 +86,9 @@ namespace RentCRL.Domain.Tests.Unit.BankTransfers
         {
             var contract = CreateContract();
 
-            var result = TransferAllocator.AllocateTenantTransfer(contract, 350m, new DateOnly(2026, 2, 2), [Transfer(contract, "2026-01", 300m)], []);
+            var result = TransferAllocator.AllocateTenantTransfer(contract, 350m, new DateOnly(2026, 2, 2), [Transfer(contract, new RentPeriod(2026, 1), 300m)], []);
 
-            result.ShouldBe([new TransferAllocation(contract.Id, "2026-01", 350m)]);
+            result.ShouldBe([new TransferAllocation(contract.Id, new RentPeriod(2026, 1), 350m)]);
         }
 
         [Test]
@@ -98,7 +98,7 @@ namespace RentCRL.Domain.Tests.Unit.BankTransfers
 
             var result = TransferAllocator.AllocateTenantTransfer(contract, 650m, new DateOnly(2026, 2, 28), [], [Payment(contract, 2)]);
 
-            result.ShouldBe([new TransferAllocation(contract.Id, "2026-03", 650m)]);
+            result.ShouldBe([new TransferAllocation(contract.Id, new RentPeriod(2026, 3), 650m)]);
         }
 
         [Test]
@@ -114,11 +114,11 @@ namespace RentCRL.Domain.Tests.Unit.BankTransfers
         [Test]
         public void AllocateTenantTransfer_LeaseStartsNextMonth_PayFirstMonth()
         {
-            var contract = CreateContract(housingAid: 0, startDate: new DateTimeOffset(2026, 3, 1, 0, 0, 0, TimeSpan.Zero));
+            var contract = CreateContract(housingAid: 0, startDate: new DateOnly(2026, 3, 1));
 
             var result = TransferAllocator.AllocateTenantTransfer(contract, 850m, new DateOnly(2026, 2, 12), [], []);
 
-            result.ShouldBe([new TransferAllocation(contract.Id, "2026-03", 850m)]);
+            result.ShouldBe([new TransferAllocation(contract.Id, new RentPeriod(2026, 3), 850m)]);
         }
 
         [Test]
@@ -129,7 +129,7 @@ namespace RentCRL.Domain.Tests.Unit.BankTransfers
             result.ShouldBeEmpty();
         }
 
-        private static Tenant CreateTenant(Contract contract, string firstName, string lastName) => TenantBuilder.Build()
+        private static User CreateTenant(Contract contract, string firstName, string lastName) => TenantBuilder.Build()
             .WithId(contract.TenantId!.Value)
             .WithFirstName(firstName)
             .WithLastName(lastName)
@@ -138,7 +138,7 @@ namespace RentCRL.Domain.Tests.Unit.BankTransfers
         // Paul Durand receives 200 and Lea Martin 150, for February paid in March
         private static List<TransferAllocation> AllocateHousingAid(Contract paul, Contract lea, string label, decimal amount, params BankTransfer[] transfers)
         {
-            Tenant[] tenants = [CreateTenant(paul, "Paul", "Durand"), CreateTenant(lea, "Léa", "Martin")];
+            User[] tenants = [CreateTenant(paul, "Paul", "Durand"), CreateTenant(lea, "Léa", "Martin")];
             return TransferAllocator.AllocateHousingAid([paul, lea], tenants, label, amount, new DateOnly(2026, 3, 5), transfers, []);
         }
 
@@ -149,7 +149,7 @@ namespace RentCRL.Domain.Tests.Unit.BankTransfers
 
             var result = AllocateHousingAid(paul, lea, "CAF LOYER POUR MARTIN", 150m);
 
-            result.ShouldBe([new TransferAllocation(lea.Id, "2026-02", 150m)]);
+            result.ShouldBe([new TransferAllocation(lea.Id, new RentPeriod(2026, 2), 150m)]);
         }
 
         [Test]
@@ -159,7 +159,7 @@ namespace RentCRL.Domain.Tests.Unit.BankTransfers
 
             var result = AllocateHousingAid(paul, lea, "CAF LOYER POUR MARTIN", 200m);
 
-            result.ShouldBe([new TransferAllocation(lea.Id, "2026-02", 200m)]);
+            result.ShouldBe([new TransferAllocation(lea.Id, new RentPeriod(2026, 2), 200m)]);
         }
 
         [TestCase("CAF LOYER POUR DURAND", 150)]
@@ -180,14 +180,14 @@ namespace RentCRL.Domain.Tests.Unit.BankTransfers
 
             var result = AllocateHousingAid(paul, lea, label, 350m);
 
-            result.ShouldBe([new TransferAllocation(paul.Id, "2026-02", 200m), new TransferAllocation(lea.Id, "2026-02", 150m)]);
+            result.ShouldBe([new TransferAllocation(paul.Id, new RentPeriod(2026, 2), 200m), new TransferAllocation(lea.Id, new RentPeriod(2026, 2), 150m)]);
         }
 
         [Test]
         public void AllocateHousingAid_AlreadyReceived_ReturnEmpty()
         {
             var (paul, lea) = (CreateContract(200m), CreateContract(200m));
-            var received = Transfer(paul, "2026-02", 200m, BankTransferSource.FamilyAllowanceFund);
+            var received = Transfer(paul, new RentPeriod(2026, 2), 200m, BankTransferSource.FamilyAllowanceFund);
 
             AllocateHousingAid(paul, lea, "CAF LOYER POUR DURAND", 200m, received).ShouldBeEmpty();
         }
@@ -197,11 +197,11 @@ namespace RentCRL.Domain.Tests.Unit.BankTransfers
         public void AllocateHousingAid_SameLastNameAndAmount_FirstNameDecides(string label, bool isAllocated)
         {
             var (paul, marie) = (CreateContract(200m), CreateContract(200m));
-            Tenant[] tenants = [CreateTenant(paul, "Paul", "Durand"), CreateTenant(marie, "Marie", "Durand")];
+            User[] tenants = [CreateTenant(paul, "Paul", "Durand"), CreateTenant(marie, "Marie", "Durand")];
 
             var result = TransferAllocator.AllocateHousingAid([paul, marie], tenants, label, 200m, new DateOnly(2026, 3, 5), [], []);
 
-            result.ShouldBe(isAllocated ? [new TransferAllocation(marie.Id, "2026-02", 200m)] : []);
+            result.ShouldBe(isAllocated ? [new TransferAllocation(marie.Id, new RentPeriod(2026, 2), 200m)] : []);
         }
 
         [TestCase("caf loyer pour celine lefevre-roy", "Lefèvre Roy", true)]
@@ -226,8 +226,8 @@ namespace RentCRL.Domain.Tests.Unit.BankTransfers
 
             var result = TransferAllocator.AllocateToSelectedRents(transfer, [contract], rents, []);
 
-            result.Where(a => a.Period == "2026-02").Sum(a => a.Amount).ShouldBe(february);
-            result.Where(a => a.Period == "2026-03").Sum(a => a.Amount).ShouldBe(march);
+            result.Where(a => a.Period == new RentPeriod(2026, 2)).Sum(a => a.Amount).ShouldBe(february);
+            result.Where(a => a.Period == new RentPeriod(2026, 3)).Sum(a => a.Amount).ShouldBe(march);
             result.ShouldAllBe(a => a.Amount > 0);
         }
 
@@ -237,9 +237,9 @@ namespace RentCRL.Domain.Tests.Unit.BankTransfers
             var contract = CreateContract();
             var transfer = new BankTransfer(OwnerId, null, BankTransferSource.FamilyAllowanceFund, "ccsbtxn_review", 230m, null, null, null, IbanCreatedAt, []);
 
-            var result = TransferAllocator.AllocateToSelectedRents(transfer, [contract], [new(contract.Id, new RentPeriod(2026, 2))], [Transfer(contract, "2026-02", 630m)]);
+            var result = TransferAllocator.AllocateToSelectedRents(transfer, [contract], [new(contract.Id, new RentPeriod(2026, 2))], [Transfer(contract, new RentPeriod(2026, 2), 630m)]);
 
-            result.ShouldBe([new TransferAllocation(contract.Id, "2026-02", 220m)]);
+            result.ShouldBe([new TransferAllocation(contract.Id, new RentPeriod(2026, 2), 220m)]);
         }
 
         [TestCase(650, 200, 200)]

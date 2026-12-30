@@ -6,7 +6,7 @@
         string OwnerFullName,
         string TenantEmail,
         decimal Rent,
-        DateTimeOffset StartDate,
+        DateOnly StartDate,
         bool IsAccepted,
         bool RequiresProfile
     );

@@ -30,12 +30,11 @@ namespace RentCRL.Application.Tests.Unit.BankTransfers
         private Mock<IRentService> _rentServiceMock;
         private Mock<IReceiptService> _receiptServiceMock;
         private Mock<IBankTransferRepository> _bankTransferRepositoryMock;
-        private Mock<IOwnerRepository> _ownerRepositoryMock;
+        private Mock<IUserRepository> _userRepositoryMock;
         private Mock<IContractRepository> _contractRepositoryMock;
-        private Mock<ITenantRepository> _tenantRepositoryMock;
         private Mock<IRentPaymentRepository> _rentPaymentRepositoryMock;
         private BankTransferService _bankTransferService;
-        private Owner _owner;
+        private User _owner;
         private Contract _contract;
         private List<BankTransfer> _storedTransfers;
 
@@ -47,13 +46,12 @@ namespace RentCRL.Application.Tests.Unit.BankTransfers
             _rentServiceMock = new Mock<IRentService>();
             _receiptServiceMock = new Mock<IReceiptService>();
             _bankTransferRepositoryMock = new Mock<IBankTransferRepository>();
-            _ownerRepositoryMock = new Mock<IOwnerRepository>();
+            _userRepositoryMock = new Mock<IUserRepository>();
             _contractRepositoryMock = new Mock<IContractRepository>();
-            _tenantRepositoryMock = new Mock<ITenantRepository>();
             _rentPaymentRepositoryMock = new Mock<IRentPaymentRepository>();
 
             var tenant = TenantBuilder.Build().WithLastName("Durand").Create();
-            _tenantRepositoryMock.Setup(r => r.GetByIdsAsync(It.IsAny<List<Guid>>())).ReturnsAsync([tenant]);
+            _userRepositoryMock.Setup(r => r.GetByIdsAsync(It.IsAny<List<Guid>>())).ReturnsAsync([tenant]);
 
             _owner = OwnerBuilder.Build().WithPaymentAccountId(AccountId).WithFamilyAllowanceFundIban(CafCustomer, IbanCreatedAt).Create();
             _contract = ContractBuilder.Build()
@@ -61,12 +59,12 @@ namespace RentCRL.Application.Tests.Unit.BankTransfers
                 .WithTenantId(tenant.Id)
                 .WithRent(800m, 50m)
                 .WithFamilyAllowanceFundAmount(200m)
-                .WithDates(new DateTimeOffset(2025, 1, 1, 0, 0, 0, TimeSpan.Zero), null)
+                .WithDates(new DateOnly(2025, 1, 1), null)
                 .WithVirtualIban(TenantCustomer, IbanCreatedAt)
                 .Create();
             _storedTransfers = [];
 
-            _ownerRepositoryMock.Setup(r => r.GetByPaymentAccountIdAsync(AccountId)).ReturnsAsync(_owner);
+            _userRepositoryMock.Setup(r => r.GetByPaymentAccountIdAsync(AccountId)).ReturnsAsync(_owner);
             _contractRepositoryMock.Setup(r => r.GetContractsByOwnerIdAsync(_owner.Id)).ReturnsAsync([_contract]);
             _bankTransferRepositoryMock.Setup(r => r.GetByOwnerIdAsync(_owner.Id)).ReturnsAsync(() => _storedTransfers.ToList());
             _bankTransferRepositoryMock
@@ -79,8 +77,8 @@ namespace RentCRL.Application.Tests.Unit.BankTransfers
             _rentServiceMock
                 .Setup(s => s.RecordRentPaymentAsync(_owner.Id, _contract.Id, February, It.IsAny<DateTimeOffset>(), It.IsAny<decimal?>()))
                 .ReturnsAsync((Guid ownerId, Guid contractId, RentPeriod period, DateTimeOffset paidAt, decimal? housingAid) => new RentPayment(
-                    contractId, ownerId, _contract.TenantId!.Value, _contract.PropertyId, period.ToString(),
-                    new DateTimeOffset(2026, 2, 1, 0, 0, 0, TimeSpan.Zero), new DateTimeOffset(2026, 2, 28, 0, 0, 0, TimeSpan.Zero),
+                    contractId, ownerId, _contract.TenantId!.Value, _contract.PropertyId, Guid.NewGuid(), period,
+                    new DateOnly(2026, 2, 1), new DateOnly(2026, 2, 28),
                     800m, 50m, housingAid!.Value, paidAt));
 
             _bankTransferService = new BankTransferService(
@@ -89,10 +87,9 @@ namespace RentCRL.Application.Tests.Unit.BankTransfers
                 _rentServiceMock.Object,
                 _receiptServiceMock.Object,
                 _bankTransferRepositoryMock.Object,
-                _ownerRepositoryMock.Object,
+                _userRepositoryMock.Object,
                 _contractRepositoryMock.Object,
                 new Mock<IPropertyRepository>().Object,
-                _tenantRepositoryMock.Object,
                 _rentPaymentRepositoryMock.Object
             );
         }
@@ -130,7 +127,7 @@ namespace RentCRL.Application.Tests.Unit.BankTransfers
             var response = await _bankTransferService.HandleNotificationAsync(Payload, Signature);
 
             response.Error.ShouldBe(PaymentAccountErrors.InvalidNotification);
-            _ownerRepositoryMock.VerifyNoOtherCalls();
+            _userRepositoryMock.VerifyNoOtherCalls();
         }
 
         [Test]
@@ -281,10 +278,10 @@ namespace RentCRL.Application.Tests.Unit.BankTransfers
         {
             var transfer = await ReceiveUnclearTransferAsync(700m);
             _rentPaymentRepositoryMock
-                .Setup(r => r.GetByContractIdAndPeriodAsync(_contract.Id, "2026-02"))
+                .Setup(r => r.GetByContractIdAndPeriodAsync(_contract.Id, new RentPeriod(2026, 2)))
                 .ReturnsAsync(new RentPayment(
-                    _contract.Id, _owner.Id, _contract.TenantId!.Value, _contract.PropertyId, "2026-02",
-                    new DateTimeOffset(2026, 2, 1, 0, 0, 0, TimeSpan.Zero), new DateTimeOffset(2026, 2, 28, 0, 0, 0, TimeSpan.Zero),
+                    _contract.Id, _owner.Id, _contract.TenantId!.Value, _contract.PropertyId, Guid.NewGuid(), new RentPeriod(2026, 2),
+                    new DateOnly(2026, 2, 1), new DateOnly(2026, 2, 28),
                     800m, 50m, 0m, IbanCreatedAt));
 
             var response = await _bankTransferService.AllocateTransferAsync(_owner.Id, transfer.Id, [new SelectedRent(_contract.Id, February)]);

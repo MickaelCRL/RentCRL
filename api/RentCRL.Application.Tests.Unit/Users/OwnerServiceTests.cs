@@ -13,7 +13,6 @@ namespace RentCRL.Application.Tests.Unit.Users
     public class OwnerServiceTests
     {
         private Mock<IGuidProvider> _guidProviderMock;
-        private Mock<IOwnerRepository> _ownerRepositoryMock;
         private Mock<IUserRepository> _userRepositoryMock;
         private OwnerService _ownerService;
         private Fixture _fixture;
@@ -22,9 +21,8 @@ namespace RentCRL.Application.Tests.Unit.Users
         public void Setup()
         {
             _guidProviderMock = new Mock<IGuidProvider>();
-            _ownerRepositoryMock = new Mock<IOwnerRepository>();
             _userRepositoryMock = new Mock<IUserRepository>();
-            _ownerService = new OwnerService(_guidProviderMock.Object, _ownerRepositoryMock.Object, _userRepositoryMock.Object);
+            _ownerService = new OwnerService(_guidProviderMock.Object, _userRepositoryMock.Object);
             _fixture = new Fixture();
         }
 
@@ -38,24 +36,24 @@ namespace RentCRL.Application.Tests.Unit.Users
                 .Setup(p => p.NewGuid())
                 .Returns(ownerId);
 
-            Owner ownerCreated = null;
+            User ownerCreated = null;
 
-            _ownerRepositoryMock
-                .Setup(r => r.AddAsync(It.IsAny<Owner>()))
-                .Callback((Owner owner) => { ownerCreated = owner; })
-                .ReturnsAsync((Owner owner) => owner);
+            _userRepositoryMock
+                .Setup(r => r.AddAsync(It.IsAny<User>()))
+                .Callback((User owner) => { ownerCreated = owner; })
+                .ReturnsAsync((User owner) => owner);
 
-            await _ownerService.CreateOwnerAsync(auth0Id, firstName, lastName, email, phoneNumber, address, "SCI Les Lilas", "123456789", "Lyon");
+            await _ownerService.CreateOwnerAsync(auth0Id, firstName, lastName, email, phoneNumber, address, new Company("SCI Les Lilas", "123456789", "Lyon"));
 
             ownerCreated.ShouldNotBeNull();
-            ownerCreated.CompanyName.ShouldBe("SCI Les Lilas");
-            ownerCreated.Siren.ShouldBe("123456789");
+            ownerCreated.Roles.ShouldBe([Role.Owner]);
+            ownerCreated.OwnerProfile.Company.ShouldBe(new Company("SCI Les Lilas", "123456789", "Lyon"));
             ownerCreated.Auth0Id.ShouldBe(auth0Id);
             ownerCreated.FirstName.ShouldBe(firstName);
             ownerCreated.LastName.ShouldBe(lastName);
             ownerCreated.Email.ShouldBe(email);
             ownerCreated.PhoneNumber.ShouldBe(phoneNumber);
-            ownerCreated.Address.ShouldBe(address);
+            ownerCreated.OwnerProfile.Address.ShouldBe(address);
         }
 
         [Test, AutoData]
@@ -78,29 +76,27 @@ namespace RentCRL.Application.Tests.Unit.Users
                 .Setup(r => r.GetByEmailAsync(email))
                 .ReturnsAsync(owner);
 
-            var response = await _ownerService.CreateOwnerAsync(auth0Id, firstName, lastName, email, phoneNumber, address, null, null, null);
+            var response = await _ownerService.CreateOwnerAsync(auth0Id, firstName, lastName, email, phoneNumber, address, null);
 
             response.IsSuccess.ShouldBeFalse();
-            response.Error.ShouldBe(UserErrors.EmailAlreadyExists);
+            response.Error.ShouldBe(UserErrors.OwnerProfileAlreadyExists);
         }
 
-        [Test, AutoData]
-        public async Task CreateOwnerAsync_EmailUsedByTenant_ReturnFailure(string auth0Id, string firstName, string lastName)
+        [Test]
+        public async Task CreateOwnerAsync_UserExists_AddOwnerProfileToTheSameAccount()
         {
-            var email = _fixture.CreateEmail();
-            var tenant = TenantBuilder
-                .Build()
-                .WithEmail(email)
-                .Create();
-
+            var tenant = TenantBuilder.Build().Create();
+            var updatedUser = OwnerBuilder.Build().WithTenantRole().Create();
+            var address = _fixture.CreateAddress();
+            _userRepositoryMock.Setup(r => r.GetByEmailAsync(tenant.Email)).ReturnsAsync(tenant);
             _userRepositoryMock
-                .Setup(r => r.GetByEmailAsync(email))
-                .ReturnsAsync(tenant);
+                .Setup(r => r.AddOwnerProfileAsync(tenant.Id, "Jeanne", "Martin", tenant.PhoneNumber, It.Is<OwnerProfile>(p => p.Address == address && p.Company == null)))
+                .ReturnsAsync(updatedUser);
 
-            var response = await _ownerService.CreateOwnerAsync(auth0Id, firstName, lastName, email, _fixture.CreatePhoneNumber(), _fixture.CreateAddress(), null, null, null);
+            var response = await _ownerService.CreateOwnerAsync("auth0", "Jeanne", "Martin", tenant.Email, tenant.PhoneNumber, address, null);
 
-            response.Error.ShouldBe(UserErrors.EmailAlreadyExists);
-            _ownerRepositoryMock.Verify(r => r.AddAsync(It.IsAny<Owner>()), Times.Never);
+            response.Value.ShouldBe(updatedUser);
+            _userRepositoryMock.Verify(r => r.AddAsync(It.IsAny<User>()), Times.Never);
         }
 
         [Test, AutoData]
@@ -110,7 +106,7 @@ namespace RentCRL.Application.Tests.Unit.Users
                 .Build()
                 .Create();
 
-            _ownerRepositoryMock
+            _userRepositoryMock
                 .Setup(r => r.GetByIdAsync(id))
                 .ReturnsAsync(owner);
 
@@ -122,9 +118,9 @@ namespace RentCRL.Application.Tests.Unit.Users
         [Test, AutoData]
         public async Task GetOwnerById_OwnerNotExist_ReturnFailure(Guid id)
         {
-            Owner owner = null;
+            User owner = null;
 
-            _ownerRepositoryMock
+            _userRepositoryMock
                 .Setup(r => r.GetByIdAsync(id))
                 .ReturnsAsync(owner);
 
@@ -142,15 +138,15 @@ namespace RentCRL.Application.Tests.Unit.Users
             var owner = OwnerBuilder.Build().Create();
             var updatedOwner = OwnerBuilder.Build().Create();
 
-            _ownerRepositoryMock
+            _userRepositoryMock
                 .Setup(r => r.GetByIdAsync(owner.Id))
                 .ReturnsAsync(owner);
 
-            _ownerRepositoryMock
-                .Setup(r => r.UpdateOwnerAsync(owner.Id, firstName, lastName, phoneNumber, address, "SCI Les Lilas", "123456789", "Lyon"))
+            _userRepositoryMock
+                .Setup(r => r.UpdateOwnerAsync(owner.Id, firstName, lastName, phoneNumber, address, new Company("SCI Les Lilas", "123456789", "Lyon")))
                 .ReturnsAsync(updatedOwner);
 
-            var response = await _ownerService.UpdateOwnerAsync(owner.Id, firstName, lastName, phoneNumber, address, "SCI Les Lilas", "123456789", "Lyon");
+            var response = await _ownerService.UpdateOwnerAsync(owner.Id, firstName, lastName, phoneNumber, address, new Company("SCI Les Lilas", "123456789", "Lyon"));
 
             response.Value.ShouldBe(updatedOwner);
         }
@@ -160,45 +156,47 @@ namespace RentCRL.Application.Tests.Unit.Users
         [TestCase(null, null, true)]
         public async Task UpdateOwnerAsync_IbansIssued_LegalIdentityCannotChange(string? companyName, string? siren, bool isRefused)
         {
+            var company = companyName == null ? null : new Company(companyName, siren!, "Lyon");
             var owner = OwnerBuilder.Build().WithCompany("SCI Les Lilas", "123456789").WithPaymentAccountId("acct_1")
                 .WithFamilyAllowanceFundIban("cus_1", DateTimeOffset.UtcNow).Create();
-            _ownerRepositoryMock.Setup(r => r.GetByIdAsync(owner.Id)).ReturnsAsync(owner);
-            _ownerRepositoryMock
-                .Setup(r => r.UpdateOwnerAsync(owner.Id, "Jeanne", "Martin", owner.PhoneNumber, owner.Address, companyName, siren, "Lyon"))
+            _userRepositoryMock.Setup(r => r.GetByIdAsync(owner.Id)).ReturnsAsync(owner);
+            _userRepositoryMock
+                .Setup(r => r.UpdateOwnerAsync(owner.Id, "Jeanne", "Martin", owner.PhoneNumber, owner.OwnerProfile.Address, company))
                 .ReturnsAsync(owner);
 
-            var response = await _ownerService.UpdateOwnerAsync(owner.Id, "Jeanne", "Martin", owner.PhoneNumber, owner.Address, companyName, siren, "Lyon");
+            var response = await _ownerService.UpdateOwnerAsync(owner.Id, "Jeanne", "Martin", owner.PhoneNumber, owner.OwnerProfile.Address, company);
 
             response.IsSuccess.ShouldBe(!isRefused);
             if (isRefused)
                 response.Error.ShouldBe(UserErrors.LegalIdentityLocked);
-            _ownerRepositoryMock.Verify(r => r.AssignPaymentAccountAsync(It.IsAny<Guid>(), It.IsAny<string>()), Times.Never);
+            _userRepositoryMock.Verify(r => r.AssignPaymentAccountAsync(It.IsAny<Guid>(), It.IsAny<string>()), Times.Never);
         }
 
         [TestCase("SCI Les Lilas", "123456789", true)]
         [TestCase(null, null, false)]
         public async Task UpdateOwnerAsync_AccountNotActivated_NewIdentityRestartsTheAccount(string? companyName, string? siren, bool isRestarted)
         {
+            var company = companyName == null ? null : new Company(companyName, siren!, "Lyon");
             var owner = OwnerBuilder.Build().WithPaymentAccountId("acct_1").Create();
-            _ownerRepositoryMock.Setup(r => r.GetByIdAsync(owner.Id)).ReturnsAsync(owner);
-            _ownerRepositoryMock
-                .Setup(r => r.UpdateOwnerAsync(owner.Id, "Jeanne", "Martin", owner.PhoneNumber, owner.Address, companyName, siren, "Lyon"))
+            _userRepositoryMock.Setup(r => r.GetByIdAsync(owner.Id)).ReturnsAsync(owner);
+            _userRepositoryMock
+                .Setup(r => r.UpdateOwnerAsync(owner.Id, "Jeanne", "Martin", owner.PhoneNumber, owner.OwnerProfile.Address, company))
                 .ReturnsAsync(owner);
 
-            var response = await _ownerService.UpdateOwnerAsync(owner.Id, "Jeanne", "Martin", owner.PhoneNumber, owner.Address, companyName, siren, "Lyon");
+            var response = await _ownerService.UpdateOwnerAsync(owner.Id, "Jeanne", "Martin", owner.PhoneNumber, owner.OwnerProfile.Address, company);
 
             response.IsSuccess.ShouldBeTrue();
-            _ownerRepositoryMock.Verify(r => r.AssignPaymentAccountAsync(owner.Id, null), isRestarted ? Times.Once() : Times.Never());
+            _userRepositoryMock.Verify(r => r.AssignPaymentAccountAsync(owner.Id, null), isRestarted ? Times.Once() : Times.Never());
         }
 
         [Test, AutoData]
         public async Task UpdateOwnerAsync_OwnerNotExist_ReturnFailure(Guid id, string firstName, string lastName)
         {
-            _ownerRepositoryMock
+            _userRepositoryMock
                 .Setup(r => r.GetByIdAsync(id))
-                .ReturnsAsync((Owner)null);
+                .ReturnsAsync((User)null);
 
-            var response = await _ownerService.UpdateOwnerAsync(id, firstName, lastName, _fixture.CreatePhoneNumber(), null, null, null, null);
+            var response = await _ownerService.UpdateOwnerAsync(id, firstName, lastName, _fixture.CreatePhoneNumber(), null, null);
 
             response.IsSuccess.ShouldBeFalse();
             response.Error.ShouldBe(UserErrors.CouldNotFindUserWithId);

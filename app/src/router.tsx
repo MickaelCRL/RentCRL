@@ -7,7 +7,8 @@ import Properties from "./pages/properties";
 import NewPropertyPage from "./pages/properties/new";
 import Contracts from "./pages/contracts";
 import NewContractPage from "./pages/contracts/new";
-import SelectRolePage from "./pages/select-role";
+import WelcomePage from "./pages/welcome";
+import BecomeOwnerPage from "./pages/become-owner";
 import Dashboard from "./pages/dashboard";
 import EditPropertyPage from "./pages/properties/edit";
 import EditContractPage from "./pages/contracts/edit";
@@ -24,12 +25,16 @@ const router = createBrowserRouter([
     element: <App />,
   },
   {
-    path: "/select-role",
-    element: <SelectRolePage />,
-  },
-  {
     path: "/registration",
     element: <Registration />,
+  },
+  {
+    path: "/welcome",
+    element: <WelcomePage />,
+  },
+  {
+    path: "/become-owner",
+    element: <BecomeOwnerPage />,
   },
   {
     path: "/invite",

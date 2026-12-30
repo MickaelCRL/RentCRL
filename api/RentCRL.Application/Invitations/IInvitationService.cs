@@ -7,6 +7,7 @@ namespace RentCRL.Application.Invitations
     {
         Task<Result> SendTenantInvitationAsync(Guid ownerId, Guid contractId);
         Task<Result<TenantInvitation>> GetTenantInvitationAsync(Guid contractId, string email);
-        Task<Result<Tenant>> AcceptTenantInvitationAsync(Guid contractId, string auth0Id, string email, string firstName, string lastName, string phoneNumber);
+        Task<Result<List<TenantInvitation>>> GetPendingInvitationsAsync(string email);
+        Task<Result<User>> AcceptTenantInvitationAsync(Guid contractId, string auth0Id, string email, string firstName, string lastName, string phoneNumber);
     }
 }

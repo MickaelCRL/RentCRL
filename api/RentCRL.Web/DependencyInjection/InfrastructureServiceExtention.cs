@@ -1,6 +1,5 @@
 ﻿using RentCRL.Domain.RentPayments;
 using RentCRL.Infrastructure.RentPayments;
-using Microsoft.Azure.Cosmos;
 using RentCRL.Domain.BankTransfers;
 using RentCRL.Domain.Emails;
 using RentCRL.Domain.Base;
@@ -31,10 +30,8 @@ namespace RentCRL.Web.DependencyInjection
             services.AddScoped<IGuidProvider, GuidProvider>();
             services.AddSingleton<IDateTimeProvider, DateTimeProvider>();
             services.AddScoped<IUserRepository, UserRepository>();
-            services.AddScoped<IOwnerRepository, OwnerRepository>();
             services.AddScoped<IPropertyRepository, PropertyRepository>();
             services.AddScoped<IContractRepository, ContractRepository>();
-            services.AddScoped<ITenantRepository, TenantRepository>();
             services.AddScoped<IRentPaymentRepository, RentPaymentRepository>();
             services.AddScoped<IBankTransferRepository, BankTransferRepository>();
             services.AddSingleton<IReceiptGenerator, QuestPdfReceiptGenerator>();
@@ -66,7 +63,7 @@ namespace RentCRL.Web.DependencyInjection
 
             builder.Services.AddSingleton(cosmosDbSettings);
 
-            builder.Services.AddSingleton(new CosmosClient(cosmosDbSettings.EndpointUri, cosmosDbSettings.PrimaryKey));
+            builder.Services.AddSingleton(CosmosClientFactory.Create(cosmosDbSettings));
         }
     }
 }

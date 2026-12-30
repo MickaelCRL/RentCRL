@@ -14,7 +14,7 @@ namespace RentCRL.Application.Contracts
         private readonly IGuidProvider _guidProvider;
         private readonly IContractRepository _contractRepository;
         private readonly IPropertyRepository _propertyRepository;
-        private readonly IOwnerRepository _ownerRepository;
+        private readonly IUserRepository _userRepository;
         private readonly IRentPaymentRepository _rentPaymentRepository;
         private readonly IBankTransferRepository _bankTransferRepository;
         private readonly IDateTimeProvider _dateTimeProvider;
@@ -23,7 +23,7 @@ namespace RentCRL.Application.Contracts
             IGuidProvider guidProvider,
             IContractRepository contractRepository,
             IPropertyRepository propertyRepository,
-            IOwnerRepository ownerRepository,
+            IUserRepository userRepository,
             IRentPaymentRepository rentPaymentRepository,
             IBankTransferRepository bankTransferRepository,
             IDateTimeProvider dateTimeProvider
@@ -32,16 +32,21 @@ namespace RentCRL.Application.Contracts
             _guidProvider = guidProvider;
             _contractRepository = contractRepository;
             _propertyRepository = propertyRepository;
-            _ownerRepository = ownerRepository;
+            _userRepository = userRepository;
             _rentPaymentRepository = rentPaymentRepository;
             _bankTransferRepository = bankTransferRepository;
             _dateTimeProvider = dateTimeProvider;
         }
 
-        public async Task<Result<Contract>> CreateContractAsync(Guid ownerId, Guid propertyId, string tenantEmail, decimal rent, decimal charges, decimal deposit, decimal familyAllowanceFundAmount, DateTimeOffset startDate, DateTimeOffset? endDate, string? note)
+        public async Task<Result<Contract>> CreateContractAsync(Guid ownerId, Guid propertyId, string tenantEmail, decimal rent, decimal charges, decimal deposit, decimal familyAllowanceFundAmount, DateOnly startDate, DateOnly? endDate, string? note)
         {
+            if (await IsOwnerEmailAsync(ownerId, tenantEmail))
+                return ContractErrors.OwnerCannotBeTenant;
+
+            var initialRent = new Rent(_guidProvider.NewGuid(), RentPeriod.From(startDate), rent, charges, familyAllowanceFundAmount, RentChangeReason.Initial);
+
             // The tenant is attached when accepting the invitation, never by the owner
-            var contract = new Contract(_guidProvider.NewGuid(), ownerId, propertyId, tenantId: null, tenantEmail, rent, charges, deposit, familyAllowanceFundAmount, startDate, endDate, note);
+            var contract = new Contract(_guidProvider.NewGuid(), ownerId, propertyId, tenantId: null, tenantEmail, [initialRent], deposit, startDate, endDate, note);
             return await _contractRepository.AddAsync(contract);
         }
 
@@ -55,7 +60,7 @@ namespace RentCRL.Application.Contracts
         }
 
         // Ending a lease is an update of its end date. Property and start date never change: they define the lease.
-        public async Task<Result<Contract>> UpdateContractAsync(Guid contractId, string tenantEmail, decimal rent, decimal charges, decimal deposit, decimal familyAllowanceFundAmount, RentPeriod amountsApplyFrom, DateTimeOffset? endDate, string? note)
+        public async Task<Result<Contract>> UpdateContractAsync(Guid contractId, string tenantEmail, decimal rent, decimal charges, decimal deposit, decimal familyAllowanceFundAmount, RentPeriod amountsApplyFrom, DateOnly? endDate, string? note)
         {
             var contract = await _contractRepository.GetByIdAsync(contractId);
             if (contract == null)
@@ -65,15 +70,18 @@ namespace RentCRL.Application.Contracts
             if (contract.TenantId.HasValue && !string.Equals(contract.TenantEmail, tenantEmail, StringComparison.OrdinalIgnoreCase))
                 return ContractErrors.TenantAlreadyAssigned;
 
+            if (!contract.TenantId.HasValue && await IsOwnerEmailAsync(contract.OwnerId, tenantEmail))
+                return ContractErrors.OwnerCannotBeTenant;
+
             if (endDate.HasValue)
             {
-                if (endDate.Value.Date <= contract.StartDate.Date)
+                if (endDate <= contract.StartDate)
                     return ContractErrors.EndDateBeforeStartDate;
 
                 // A recorded rent covering days after the end has to be cancelled first, to be prorated.
                 // When it is final, the lease can still end: the owner refunds the overpaid days to the tenant.
                 var rentPayments = await _rentPaymentRepository.GetByContractIdAsync(contract.Id) ?? [];
-                var paymentsAfterEnd = rentPayments.Where(p => p.OccupancyEnd.Date > endDate.Value.Date).ToList();
+                var paymentsAfterEnd = rentPayments.Where(p => p.OccupancyEnd > endDate).ToList();
                 if (paymentsAfterEnd.Count > 0)
                 {
                     var transfers = await _bankTransferRepository.GetByOwnerIdAsync(contract.OwnerId) ?? [];
@@ -82,17 +90,13 @@ namespace RentCRL.Application.Contracts
                 }
             }
 
-            var areAmountsChanged = rent != contract.Rent
-                || charges != contract.Charges
-                || familyAllowanceFundAmount != contract.FamilyAllowanceFundAmount;
-
-            var previousRents = contract.PreviousRents;
-            if (areAmountsChanged)
-                previousRents = RentHistory.Revise(contract, amountsApplyFrom ?? CurrentPeriod());
+            var rents = contract.Rents.ToList();
+            if (!rents[^1].HasSameAmounts(rent, charges, familyAllowanceFundAmount))
+                rents = RentHistory.Revise(contract, amountsApplyFrom ?? CurrentPeriod(), _guidProvider.NewGuid(), rent, charges, familyAllowanceFundAmount);
             else if (amountsApplyFrom != null)
-                previousRents = RentHistory.MoveLastChange(contract, amountsApplyFrom);
+                rents = RentHistory.MoveLastChange(contract, amountsApplyFrom);
 
-            return await _contractRepository.UpdateContractAsync(contractId, tenantEmail, rent, charges, deposit, familyAllowanceFundAmount, previousRents, endDate, note);
+            return await _contractRepository.UpdateContractAsync(contractId, tenantEmail, rents, deposit, endDate, note);
         }
 
         public async Task<Result> DeleteContractByIdAsync(Guid contractId)
@@ -149,33 +153,39 @@ namespace RentCRL.Application.Contracts
                 if (property == null)
                     return PropertyErrors.CouldNotFoundPropertyById;
 
-                var owner = await _ownerRepository.GetByIdAsync(contract.OwnerId);
-                if (owner == null)
+                var owner = await _userRepository.GetByIdAsync(contract.OwnerId);
+                if (owner?.OwnerProfile == null)
                     return UserErrors.CouldNotFindUserWithId;
 
                 // A change may be planned for a later month: the tenant sees what is due now
-                var amounts = RentHistory.GetAmounts(contract, CurrentPeriod());
+                var currentRent = RentHistory.GetRent(contract, CurrentPeriod());
 
                 tenantContracts.Add(new TenantContract(
                     contract.Id,
-                    amounts.Rent,
-                    amounts.Charges,
+                    currentRent.Amount,
+                    currentRent.Charges,
                     contract.Deposit,
-                    amounts.FamilyAllowanceFundAmount,
+                    currentRent.FamilyAllowanceFundAmount,
                     contract.StartDate,
                     contract.EndDate,
                     property.Name,
                     property.Address,
-                    owner.FullName,
+                    owner.LandlordName,
                     owner.Email,
                     owner.PhoneNumber,
-                    owner.Address,
+                    owner.OwnerProfile.Address,
                     contract.VirtualIban,
                     contract.ElectronicReceiptAcceptedAt
                 ));
             }
 
             return tenantContracts;
+        }
+
+        private async Task<bool> IsOwnerEmailAsync(Guid ownerId, string email)
+        {
+            var owner = await _userRepository.GetByIdAsync(ownerId);
+            return string.Equals(owner?.Email, email, StringComparison.OrdinalIgnoreCase);
         }
 
         private RentPeriod CurrentPeriod() => RentPeriod.From(FrenchCalendar.Today(_dateTimeProvider));

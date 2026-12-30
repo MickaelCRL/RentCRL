@@ -75,7 +75,6 @@ namespace RentCRL.Presentation.Properties
                 propertyId,
                 propertyModel.Name,
                 propertyModel.Surface,
-                propertyModel.Status,
                 propertyModel.Address.ToAddress()
             );
 
@@ -198,7 +197,6 @@ namespace RentCRL.Presentation.Properties
             var result = await propertyService.CreatePropertyAsync(
                 propertyModel.Name,
                 propertyModel.Surface,
-                propertyModel.Status,
                 propertyModel.Address.ToAddress(),
                 ownerId
             );

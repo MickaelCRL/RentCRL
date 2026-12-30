@@ -7,9 +7,8 @@ namespace RentCRL.Tests.Utils
     public class OwnerBuilder : UserBuilderGeneric<OwnerBuilder>
     {
         private Address _address = new Address("123 rue par défaut", null, "75000", "Paris", "France");
-        private string _companyName;
-        private string _siren;
-        private string _tradeRegisterCity;
+        private Company _company;
+        private readonly List<Role> _roles = [Role.Owner];
         private string _paymentAccountId;
         private VirtualIban _familyAllowanceFundIban;
 
@@ -28,9 +27,7 @@ namespace RentCRL.Tests.Utils
 
         public OwnerBuilder WithCompany(string companyName, string siren, string tradeRegisterCity = "Lyon")
         {
-            _companyName = companyName;
-            _siren = siren;
-            _tradeRegisterCity = tradeRegisterCity;
+            _company = new Company(companyName, siren, tradeRegisterCity);
             return this;
         }
 
@@ -46,9 +43,16 @@ namespace RentCRL.Tests.Utils
             return this;
         }
 
-        public override Owner Create()
+        public OwnerBuilder WithTenantRole()
         {
-            return new Owner(_id, _auth0Id, _firstName, _lastName, _email, _phoneNumber, _address, null, null, _companyName, _siren, _paymentAccountId, _familyAllowanceFundIban, _tradeRegisterCity);
+            _roles.Add(Role.Tenant);
+            return this;
+        }
+
+        public override User Create()
+        {
+            var ownerProfile = new OwnerProfile(_address, _company, _paymentAccountId, _familyAllowanceFundIban);
+            return new User(_id, _auth0Id, _firstName, _lastName, _email, _phoneNumber, _roles, ownerProfile);
         }
     }
 }

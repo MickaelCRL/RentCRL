@@ -10,7 +10,6 @@ namespace RentCRL.Tests.Utils
         private Guid _id;
         private string _name;
         private decimal _surface;
-        private string _status;
         private Address _address;
         private Guid _ownerId;
 
@@ -19,7 +18,6 @@ namespace RentCRL.Tests.Utils
             _id = _fixture.Create<Guid>();
             _name = _fixture.Create<string>();
             _surface = _fixture.Create<decimal>();
-            _status = _fixture.Create<string>();
             _address = _fixture.Create<Address>();
             _ownerId = _fixture.Create<Guid>();
         }
@@ -30,7 +28,7 @@ namespace RentCRL.Tests.Utils
 
         public Property Create()
         {
-            return new Property(_id, _name, _surface, _status, _address, _ownerId);
+            return new Property(_id, _name, _surface, _address, _ownerId);
         }
 
         public PropertyBuilder WithId(Guid id)

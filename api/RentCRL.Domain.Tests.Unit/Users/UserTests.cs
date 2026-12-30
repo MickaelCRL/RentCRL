@@ -32,7 +32,7 @@ namespace RentCRL.Domain.Tests.Unit.Users
             var phoneNumber = _fixture.CreatePhoneNumber();
 
             // Act
-            var user = new User(id, auth0Id, firstName, lastName, email, phoneNumber, nameof(Owner));
+            var user = new User(id, auth0Id, firstName, lastName, email, phoneNumber, []);
 
             // Assert
             user.ShouldNotBeNull();
@@ -41,7 +41,7 @@ namespace RentCRL.Domain.Tests.Unit.Users
             user.FirstName.ShouldBe(firstName);
             user.LastName.ShouldBe(lastName);
             user.Email.ShouldBe(email);
-            user.EntityType.ShouldBe(nameof(Owner));
+            user.EntityType.ShouldBe(nameof(User));
             user.PhoneNumber.ShouldBe(phoneNumber);
         }
 
@@ -68,7 +68,7 @@ namespace RentCRL.Domain.Tests.Unit.Users
                     lastName,
                     email,
                     phoneNumber,
-                    nameof(Owner)
+                    []
                 );
             };
 
@@ -99,7 +99,7 @@ namespace RentCRL.Domain.Tests.Unit.Users
                     lastName,
                     email,
                     phoneNumber,
-                    nameof(Owner)
+                    []
                 );
             };
 
@@ -130,7 +130,7 @@ namespace RentCRL.Domain.Tests.Unit.Users
                    lastName,
                    email,
                    phoneNumber,
-                   nameof(Owner)
+                   []
                );
             };
 
@@ -161,7 +161,7 @@ namespace RentCRL.Domain.Tests.Unit.Users
                    lastName,
                    email,
                    phoneNumber,
-                   nameof(Owner)
+                   []
                );
             };
 
@@ -194,7 +194,7 @@ namespace RentCRL.Domain.Tests.Unit.Users
                    lastName,
                    email,
                    phoneNumber,
-                   nameof(Owner)
+                   []
                );
             };
 
@@ -226,7 +226,7 @@ namespace RentCRL.Domain.Tests.Unit.Users
                      lastName,
                      email,
                      phoneNumber,
-                     nameof(Owner)
+                     []
                  );
             };
 
@@ -234,67 +234,25 @@ namespace RentCRL.Domain.Tests.Unit.Users
             action.ShouldThrow<ArgumentException>();
         }
 
-        [Test, AutoData]
-        public void Constructor_NullOrEmptyUserType_ThrowArgumentException
-        (
-             Guid id,
-             string auth0Id,
-             string firstName,
-             string lastName,
-             string email,
-             string phoneNumber
-        )
+        // Role and profile always go together
+        [TestCase(Role.Owner, false)]
+        [TestCase(Role.Tenant, true)]
+        public void Constructor_OwnerRoleAndProfileDoNotMatch_ThrowArgumentException(Role role, bool hasOwnerProfile)
         {
-            var userType = string.Empty;
+            var ownerProfile = hasOwnerProfile ? new OwnerProfile(_fixture.CreateAddress()) : null;
 
-            // Act
-            var action = () =>
-            {
-                var user = new User
-               (
-                   id,
-                   auth0Id,
-                   firstName,
-                   lastName,
-                   email,
-                   phoneNumber,
-                   userType
-               );
-            };
+            var action = () => new User(Guid.NewGuid(), "auth0", "Jeanne", "Martin", _fixture.CreateEmail(), _fixture.CreatePhoneNumber(), [role], ownerProfile);
 
-            // Assert
             action.ShouldThrow<ArgumentException>();
         }
 
-        [Test, AutoData]
-        public void Constructor_EntityTypeNotInUserTypes_ThrowArgumentException(
-            Guid id,
-            string auth0Id,
-            string firstName,
-            string lastName,
-            string entityType
-        )
+        [Test]
+        public void Constructor_OwnerAndTenant_HaveBothRoles()
         {
-            // Arrange
-            var email = _fixture.CreateEmail();
-            var phoneNumber = _fixture.CreatePhoneNumber();
+            var user = OwnerBuilder.Build().WithTenantRole().Create();
 
-            // Act
-            var action = () =>
-            {
-                var owner = new User(
-                    id,
-                    auth0Id,
-                    firstName,
-                    lastName,
-                    email,
-                    phoneNumber,
-                    entityType
-                );
-            };
-
-            // Assert
-            action.ShouldThrow<ArgumentException>();
+            user.IsOwner.ShouldBeTrue();
+            user.IsTenant.ShouldBeTrue();
         }
         #endregion
     }

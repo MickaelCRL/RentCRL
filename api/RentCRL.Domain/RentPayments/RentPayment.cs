@@ -13,11 +13,12 @@ namespace RentCRL.Domain.RentPayments
         public Guid OwnerId { get; private set; }
         public Guid TenantId { get; private set; }
         public Guid PropertyId { get; private set; }
-        public string Period { get; private set; }
-        // Stored as midnight UTC, like the contract dates
-        public DateTimeOffset OccupancyStart { get; private set; }
-        public DateTimeOffset OccupancyEnd { get; private set; }
-        public decimal Rent { get; private set; }
+        // Rent of the contract the amounts were copied from
+        public Guid RentId { get; private set; }
+        public RentPeriod Period { get; private set; }
+        public DateOnly OccupancyStart { get; private set; }
+        public DateOnly OccupancyEnd { get; private set; }
+        public decimal Amount { get; private set; }
         public decimal Charges { get; private set; }
         public decimal FamilyAllowanceFundAmount { get; private set; }
         public DateTimeOffset PaidAt { get; private set; }
@@ -27,7 +28,7 @@ namespace RentCRL.Domain.RentPayments
         public DateTimeOffset? ReceiptEmailedAt { get; private set; }
 
         [JsonIgnore]
-        public decimal Total => Rent + Charges;
+        public decimal Total => Amount + Charges;
 
         [JsonIgnore]
         public decimal TenantAmount => Total - FamilyAllowanceFundAmount;
@@ -37,16 +38,17 @@ namespace RentCRL.Domain.RentPayments
             Guid ownerId,
             Guid tenantId,
             Guid propertyId,
-            string period,
-            DateTimeOffset occupancyStart,
-            DateTimeOffset occupancyEnd,
-            decimal rent,
+            Guid rentId,
+            RentPeriod period,
+            DateOnly occupancyStart,
+            DateOnly occupancyEnd,
+            decimal amount,
             decimal charges,
             decimal familyAllowanceFundAmount,
             DateTimeOffset paidAt
         ) : base(CreateId(contractId, period), nameof(RentPayment))
         {
-            InitializeProperties(contractId, ownerId, tenantId, propertyId, period, occupancyStart, occupancyEnd, rent, charges, familyAllowanceFundAmount, paidAt);
+            InitializeProperties(contractId, ownerId, tenantId, propertyId, rentId, period, occupancyStart, occupancyEnd, amount, charges, familyAllowanceFundAmount, paidAt);
         }
 
         [JsonConstructor]
@@ -56,10 +58,11 @@ namespace RentCRL.Domain.RentPayments
             Guid ownerId,
             Guid tenantId,
             Guid propertyId,
-            string period,
-            DateTimeOffset occupancyStart,
-            DateTimeOffset occupancyEnd,
-            decimal rent,
+            Guid rentId,
+            RentPeriod period,
+            DateOnly occupancyStart,
+            DateOnly occupancyEnd,
+            decimal amount,
             decimal charges,
             decimal familyAllowanceFundAmount,
             DateTimeOffset paidAt,
@@ -69,13 +72,13 @@ namespace RentCRL.Domain.RentPayments
             DateTimeOffset? receiptEmailedAt = null
         ) : base(id, nameof(RentPayment), created, modified)
         {
-            InitializeProperties(contractId, ownerId, tenantId, propertyId, period, occupancyStart, occupancyEnd, rent, charges, familyAllowanceFundAmount, paidAt);
+            InitializeProperties(contractId, ownerId, tenantId, propertyId, rentId, period, occupancyStart, occupancyEnd, amount, charges, familyAllowanceFundAmount, paidAt);
             ReceiptDeliveredAt = receiptDeliveredAt;
             ReceiptEmailedAt = receiptEmailedAt;
         }
 
         // Derived from the contract and the month: the database itself refuses to record the same rent twice
-        public static Guid CreateId(Guid contractId, string period)
+        public static Guid CreateId(Guid contractId, RentPeriod period)
         {
             var hash = SHA256.HashData(Encoding.UTF8.GetBytes($"{contractId}/{period}"));
             return new Guid(hash.AsSpan(0, 16));
@@ -86,10 +89,11 @@ namespace RentCRL.Domain.RentPayments
             Guid ownerId,
             Guid tenantId,
             Guid propertyId,
-            string period,
-            DateTimeOffset occupancyStart,
-            DateTimeOffset occupancyEnd,
-            decimal rent,
+            Guid rentId,
+            RentPeriod period,
+            DateOnly occupancyStart,
+            DateOnly occupancyEnd,
+            decimal amount,
             decimal charges,
             decimal familyAllowanceFundAmount,
             DateTimeOffset paidAt
@@ -107,21 +111,22 @@ namespace RentCRL.Domain.RentPayments
             if (propertyId == Guid.Empty)
                 throw new ArgumentException("PropertyId cannot be empty.", nameof(propertyId));
 
-            if (!RentPeriod.TryParse(period, out var rentPeriod))
-                throw new ArgumentException("Period must use the yyyy-MM format.", nameof(period));
+            if (rentId == Guid.Empty)
+                throw new ArgumentException("RentId cannot be empty.", nameof(rentId));
 
-            var startDay = DateOnly.FromDateTime(occupancyStart.Date);
-            var endDay = DateOnly.FromDateTime(occupancyEnd.Date);
-            if (startDay > endDay || startDay < rentPeriod.FirstDay || endDay > rentPeriod.LastDay)
+            if (period == null)
+                throw new ArgumentNullException(nameof(period));
+
+            if (occupancyStart > occupancyEnd || occupancyStart < period.FirstDay || occupancyEnd > period.LastDay)
                 throw new ArgumentException("Occupancy dates must be within the period.", nameof(occupancyStart));
 
-            if (rent <= 0)
-                throw new ArgumentException("Rent must be greater than zero.", nameof(rent));
+            if (amount <= 0)
+                throw new ArgumentException("Amount must be greater than zero.", nameof(amount));
 
             if (charges < 0)
                 throw new ArgumentException("Charges cannot be negative.", nameof(charges));
 
-            if (familyAllowanceFundAmount < 0 || familyAllowanceFundAmount > rent + charges)
+            if (familyAllowanceFundAmount < 0 || familyAllowanceFundAmount > amount + charges)
                 throw new ArgumentException("FamilyAllowanceFundAmount must be between zero and the total rent.", nameof(familyAllowanceFundAmount));
 
             if (paidAt == default)
@@ -131,10 +136,11 @@ namespace RentCRL.Domain.RentPayments
             OwnerId = ownerId;
             TenantId = tenantId;
             PropertyId = propertyId;
-            Period = rentPeriod.ToString();
-            OccupancyStart = new DateTimeOffset(startDay.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
-            OccupancyEnd = new DateTimeOffset(endDay.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
-            Rent = rent;
+            RentId = rentId;
+            Period = period;
+            OccupancyStart = occupancyStart;
+            OccupancyEnd = occupancyEnd;
+            Amount = amount;
             Charges = charges;
             FamilyAllowanceFundAmount = familyAllowanceFundAmount;
             PaidAt = paidAt;

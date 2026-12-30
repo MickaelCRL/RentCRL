@@ -3,7 +3,7 @@
 namespace RentCRL.Domain.RentPayments
 {
     // A rental month, stored as "yyyy-MM"
-    public record RentPeriod
+    public record RentPeriod : IComparable<RentPeriod>
     {
         private const string Format = "yyyy-MM";
 
@@ -28,6 +28,13 @@ namespace RentCRL.Domain.RentPayments
 
         public RentPeriod Next() => From(FirstDay.AddMonths(1));
         public RentPeriod Previous() => From(FirstDay.AddMonths(-1));
+
+        public int CompareTo(RentPeriod other) => other is null ? 1 : FirstDay.CompareTo(other.FirstDay);
+
+        public static bool operator <(RentPeriod left, RentPeriod right) => left.CompareTo(right) < 0;
+        public static bool operator >(RentPeriod left, RentPeriod right) => left.CompareTo(right) > 0;
+        public static bool operator <=(RentPeriod left, RentPeriod right) => left.CompareTo(right) <= 0;
+        public static bool operator >=(RentPeriod left, RentPeriod right) => left.CompareTo(right) >= 0;
 
         public static bool TryParse(string? value, out RentPeriod period)
         {

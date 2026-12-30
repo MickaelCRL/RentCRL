@@ -7,7 +7,7 @@ namespace RentCRL.Domain.Tests.Unit.RentPayments
     [TestFixture]
     public class RentCalculatorTests
     {
-        private static DateTimeOffset Date(int year, int month, int day) => new(year, month, day, 0, 0, 0, TimeSpan.Zero);
+        private static DateOnly Date(int year, int month, int day) => new(year, month, day);
 
         [Test]
         public void ComputeDue_FullMonth_ReturnContractAmounts()

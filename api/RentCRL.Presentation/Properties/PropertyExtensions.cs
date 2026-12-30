@@ -11,7 +11,6 @@ namespace RentCRL.Presentation.Properties
                 property.Id,
                 property.Name,
                 property.Surface,
-                property.Status,
                 property.Address.ToModel(),
                 property.OwnerId
             );

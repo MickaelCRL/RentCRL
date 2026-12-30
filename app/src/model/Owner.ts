@@ -2,7 +2,6 @@ import User from "./User";
 import Address from "./Address";
 
 interface Owner extends User {
-  entityType?: "Owner";
   address?: Address;
   // Only for owners renting through a company (SCI, SARL...)
   companyName?: string | null;

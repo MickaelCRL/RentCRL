@@ -24,15 +24,16 @@ namespace RentCRL.Infrastructure.PaymentAccounts
             _logger = logger;
         }
 
-        public Task<Result<string>> CreateAccountAsync(Owner owner)
+        public Task<Result<string>> CreateAccountAsync(User owner)
         {
-            var isCompany = owner.CompanyName != null;
+            var company = owner.OwnerProfile.Company;
+            var isCompany = company != null;
             var options = new AccountCreateOptions
             {
                 Country = Country,
                 Email = owner.Email,
                 BusinessType = isCompany ? "company" : "individual",
-                Company = isCompany ? new AccountCompanyOptions { Name = owner.CompanyName, TaxId = owner.Siren } : null,
+                Company = isCompany ? new AccountCompanyOptions { Name = company.Name, TaxId = company.Siren } : null,
                 Individual = isCompany ? null : new AccountIndividualOptions { FirstName = owner.FirstName, LastName = owner.LastName, Email = owner.Email },
                 BusinessProfile = new AccountBusinessProfileOptions
                 {
@@ -58,7 +59,7 @@ namespace RentCRL.Infrastructure.PaymentAccounts
             };
 
             // A double click must not open two accounts, but a corrected identity needs a new one
-            var identity = $"{owner.CompanyName}|{owner.Siren}|{owner.FirstName}|{owner.LastName}|{owner.Email}";
+            var identity = $"{company?.Name}|{company?.Siren}|{owner.FirstName}|{owner.LastName}|{owner.Email}";
             var identityHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(identity)));
             var requestOptions = new RequestOptions { IdempotencyKey = $"owner-account-{owner.Id}-{identityHash}" };
 
@@ -204,12 +205,13 @@ namespace RentCRL.Infrastructure.PaymentAccounts
                 return PaymentAccountErrors.InvalidNotification;
             }
 
-            // Anyone can call the public route: the Stripe library does not support a missing signature
+            // Not signed, so not sent by Stripe. Checked here because ConstructEvent does not support a missing signature
             if (string.IsNullOrWhiteSpace(signature))
                 return PaymentAccountErrors.InvalidNotification;
 
             try
             {
+                // Throws when the message is not signed with our secret, was modified or is too old
                 // Only identifiers are read from the message, so its API version does not matter
                 var stripeEvent = EventUtility.ConstructEvent(payload, signature, _stripeSettings.WebhookSecret, throwOnApiVersionMismatch: false);
 

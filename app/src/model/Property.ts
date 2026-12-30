@@ -5,7 +5,6 @@ interface Property {
   name?: string;
   address?: Address;
   surface?: number;
-  status?: string;
 }
 
 export default Property;

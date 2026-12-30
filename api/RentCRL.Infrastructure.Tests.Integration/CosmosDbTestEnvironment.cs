@@ -53,7 +53,7 @@ namespace RentCRL.Infrastructure.Tests.Integration
 
         private void InitializeClient()
         {
-            Client = new CosmosClient(Settings.EndpointUri, Settings.PrimaryKey);
+            Client = CosmosClientFactory.Create(Settings);
         }
 
         private void InitializeCosmosDbCreator()

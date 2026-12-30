@@ -17,7 +17,7 @@ namespace RentCRL.Presentation.Tests.Unit.Contracts
             _fixture = new Fixture();
             _validator = new ContractModelValidator();
 
-            var startDate = DateTimeOffset.UtcNow;
+            var startDate = DateOnly.FromDateTime(DateTime.UtcNow);
 
             _contractModel = new ContractModel
             (
@@ -103,7 +103,7 @@ namespace RentCRL.Presentation.Tests.Unit.Contracts
         [Test]
         public void Validate_EndDateIsBeforeStartDate_Error()
         {
-            var startDate = DateTimeOffset.UtcNow;
+            var startDate = DateOnly.FromDateTime(DateTime.UtcNow);
             var contractModel = _contractModel with
             {
                 StartDate = startDate,

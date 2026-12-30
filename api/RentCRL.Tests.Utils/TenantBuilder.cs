@@ -11,9 +11,9 @@ namespace RentCRL.Tests.Utils
             return new TenantBuilder();
         }
 
-        public override Tenant Create()
+        public override User Create()
         {
-            return new Tenant(_id, _auth0Id, _firstName, _lastName, _email, _phoneNumber);
+            return new User(_id, _auth0Id, _firstName, _lastName, _email, _phoneNumber, [Role.Tenant]);
         }
     }
 }
