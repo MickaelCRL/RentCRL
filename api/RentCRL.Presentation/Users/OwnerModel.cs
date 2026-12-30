@@ -1,5 +1,4 @@
-﻿using RentCRL.Domain.Users;
-using RentCRL.Presentation.Addresses;
+﻿using RentCRL.Presentation.Addresses;
 
 namespace RentCRL.Presentation.Users
 {
@@ -25,9 +24,10 @@ namespace RentCRL.Presentation.Users
             string Siren = null,
             bool HasPaymentAccount = false,
             bool IsLegalIdentityLocked = false,
-            string TradeRegisterCity = null
+            string TradeRegisterCity = null,
+            List<string> Roles = null
         )
-        : base(Id, Auth0Id, FirstName, LastName, Email, PhoneNumber, nameof(Owner)) 
+        : base(Id, Auth0Id, FirstName, LastName, Email, PhoneNumber, Roles)
         {
             this.Address = Address;
             this.CompanyName = CompanyName;

@@ -54,8 +54,8 @@ namespace RentCRL.Presentation.Rents
             return new RentPaymentModel(
                 payment.Id,
                 payment.ContractId,
-                payment.Period,
-                payment.Rent,
+                payment.Period.ToString(),
+                payment.Amount,
                 payment.Charges,
                 payment.FamilyAllowanceFundAmount,
                 payment.Total,

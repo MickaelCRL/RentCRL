@@ -8,7 +8,7 @@
         string LastName,
         string Email,
         string PhoneNumber,
-        string EntityType
+        List<string> Roles
     )
     { }
 }

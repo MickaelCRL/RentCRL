@@ -21,7 +21,6 @@ namespace RentCRL.Presentation.Tests.Unit.Properties
                 _fixture.Create<Guid>(),
                 _fixture.Create<string>(),
                 _fixture.Create<decimal>(),
-                _fixture.Create<string>(),
                 _fixture.Create<AddressModel>(),
                 _fixture.Create<Guid>()
             );

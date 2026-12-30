@@ -19,7 +19,7 @@ namespace RentCRL.Presentation.BankTransfers
                 transfer.Reference,
                 transfer.SenderName,
                 transfer.ReceivedAt,
-                transfer.Allocations.Select(a => a.Period).Distinct().ToList(),
+                transfer.Allocations.Select(a => a.Period.ToString()).Distinct().ToList(),
                 transfer.UnallocatedAmount,
                 transfer.NeedsReview
             );

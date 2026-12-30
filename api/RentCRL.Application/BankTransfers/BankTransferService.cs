@@ -17,10 +17,9 @@ namespace RentCRL.Application.BankTransfers
         private readonly IRentService _rentService;
         private readonly IReceiptService _receiptService;
         private readonly IBankTransferRepository _bankTransferRepository;
-        private readonly IOwnerRepository _ownerRepository;
+        private readonly IUserRepository _userRepository;
         private readonly IContractRepository _contractRepository;
         private readonly IPropertyRepository _propertyRepository;
-        private readonly ITenantRepository _tenantRepository;
         private readonly IRentPaymentRepository _rentPaymentRepository;
 
         public BankTransferService(
@@ -29,10 +28,9 @@ namespace RentCRL.Application.BankTransfers
             IRentService rentService,
             IReceiptService receiptService,
             IBankTransferRepository bankTransferRepository,
-            IOwnerRepository ownerRepository,
+            IUserRepository userRepository,
             IContractRepository contractRepository,
             IPropertyRepository propertyRepository,
-            ITenantRepository tenantRepository,
             IRentPaymentRepository rentPaymentRepository
         )
         {
@@ -41,10 +39,9 @@ namespace RentCRL.Application.BankTransfers
             _rentService = rentService;
             _receiptService = receiptService;
             _bankTransferRepository = bankTransferRepository;
-            _ownerRepository = ownerRepository;
+            _userRepository = userRepository;
             _contractRepository = contractRepository;
             _propertyRepository = propertyRepository;
-            _tenantRepository = tenantRepository;
             _rentPaymentRepository = rentPaymentRepository;
         }
 
@@ -58,7 +55,7 @@ namespace RentCRL.Application.BankTransfers
             if (notification.Type == PaymentNotificationType.Other || string.IsNullOrEmpty(notification.PaymentAccountId))
                 return Result.Success();
 
-            var owner = await _ownerRepository.GetByPaymentAccountIdAsync(notification.PaymentAccountId);
+            var owner = await _userRepository.GetByPaymentAccountIdAsync(notification.PaymentAccountId);
             // Account unknown to this environment: retrying would not help
             if (owner == null)
                 return Result.Success();
@@ -111,7 +108,7 @@ namespace RentCRL.Application.BankTransfers
                 if (contract == null || isOtherLease || !contract.TenantId.HasValue || !RentCalculator.IsActiveDuring(contract, rent.Period))
                     return Result.Failure(BankTransferErrors.SelectedRentNotPayable);
 
-                if (await _rentPaymentRepository.GetByContractIdAndPeriodAsync(rent.ContractId, rent.Period.ToString()) != null)
+                if (await _rentPaymentRepository.GetByContractIdAndPeriodAsync(rent.ContractId, rent.Period) != null)
                     return Result.Failure(RentPaymentErrors.RentAlreadyPaid);
             }
 
@@ -136,7 +133,7 @@ namespace RentCRL.Application.BankTransfers
             return Result.Success();
         }
 
-        private async Task<Result> ReceiveTransferAsync(Owner owner, PaymentNotification notification)
+        private async Task<Result> ReceiveTransferAsync(User owner, PaymentNotification notification)
         {
             var transferResult = await _paymentAccountProvider.GetTransferAsync(
                 notification.PaymentAccountId, notification.CustomerId, notification.TransactionId);
@@ -160,21 +157,21 @@ namespace RentCRL.Application.BankTransfers
             return await _paymentAccountProvider.CollectTransferAsync(notification.PaymentAccountId, received);
         }
 
-        private async Task<BankTransfer> AllocateAsync(Owner owner, ReceivedTransfer received, List<Contract> contracts, List<BankTransfer> knownTransfers)
+        private async Task<BankTransfer> AllocateAsync(User owner, ReceivedTransfer received, List<Contract> contracts, List<BankTransfer> knownTransfers)
         {
             var receivedOn = FrenchCalendar.ToFrenchDate(received.ReceivedAt);
-            var isFamilyAllowanceFund = owner.FamilyAllowanceFundIban?.CustomerId == received.CustomerId;
+            var isFamilyAllowanceFund = owner.OwnerProfile?.FamilyAllowanceFundIban?.CustomerId == received.CustomerId;
             var contract = contracts.FirstOrDefault(c => c.VirtualIban?.CustomerId == received.CustomerId);
 
             List<TransferAllocation> allocations = [];
             if (isFamilyAllowanceFund)
             {
                 var rentPayments = new List<RentPayment>();
-                foreach (var candidate in contracts.Where(c => c.FamilyAllowanceFundAmount > 0 || c.PreviousRents.Any(p => p.FamilyAllowanceFundAmount > 0)))
+                foreach (var candidate in contracts.Where(c => c.Rents.Any(r => r.FamilyAllowanceFundAmount > 0)))
                     rentPayments.AddRange(await _rentPaymentRepository.GetByContractIdAsync(candidate.Id) ?? []);
 
                 var tenantIds = contracts.Where(c => c.TenantId.HasValue).Select(c => c.TenantId!.Value).Distinct().ToList();
-                var tenants = await _tenantRepository.GetByIdsAsync(tenantIds) ?? [];
+                var tenants = await _userRepository.GetByIdsAsync(tenantIds) ?? [];
 
                 allocations = TransferAllocator.AllocateHousingAid(contracts, tenants, received.Reference, received.Amount, receivedOn, knownTransfers, rentPayments);
             }
@@ -214,7 +211,8 @@ namespace RentCRL.Application.BankTransfers
         // Records the rent and sends the receipt once everything expected for the month has arrived
         private async Task SettleRentAsync(Contract contract, TransferAllocation allocation, List<BankTransfer> transfers)
         {
-            if (!RentPeriod.TryParse(allocation.Period, out var period) || !RentCalculator.IsActiveDuring(contract, period))
+            var period = allocation.Period;
+            if (!RentCalculator.IsActiveDuring(contract, period))
                 return;
 
             var housingAid = TransferAllocator.GetSettledHousingAid(

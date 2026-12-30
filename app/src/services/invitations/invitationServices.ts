@@ -9,6 +9,11 @@ export async function getInvitationAsync(
   return response.data;
 }
 
+export async function getPendingInvitationsAsync(): Promise<Invitation[]> {
+  const response = await api.get<Invitation[]>("/invitations");
+  return response.data;
+}
+
 export async function acceptInvitationAsync(
   contractId: string,
   request: AcceptInvitationRequest,

@@ -1,6 +1,7 @@
 ﻿using AutoFixture;
 using RentCRL.Domain.Contracts;
 using RentCRL.Domain.PaymentAccounts;
+using RentCRL.Domain.RentPayments;
 
 namespace RentCRL.Tests.Utils
 {
@@ -16,13 +17,13 @@ namespace RentCRL.Tests.Utils
         private decimal _charges;
         private decimal _deposit;
         private decimal _familyAllowanceFundAmount;
-        private DateTimeOffset _startDate;
-        private DateTimeOffset? _endDate;
+        private DateOnly _startDate;
+        private DateOnly? _endDate;
         private string _note;
         private VirtualIban _virtualIban;
         private DateTimeOffset? _electronicReceiptAcceptedAt;
         private DateTimeOffset _created = DateTimeOffset.UtcNow;
-        private List<PreviousRent> _previousRents = [];
+        private readonly List<Rent> _rentChanges = [];
 
         public ContractBuilder()
         {
@@ -35,7 +36,7 @@ namespace RentCRL.Tests.Utils
             _charges = Math.Abs(_fixture.Create<decimal>());
             _deposit = Math.Abs(_fixture.Create<decimal>());
             _familyAllowanceFundAmount = Math.Abs(_fixture.Create<decimal>());
-            _startDate = DateTimeOffset.UtcNow;
+            _startDate = DateOnly.FromDateTime(DateTime.UtcNow);
             _endDate = _startDate.AddYears(1);
             _note = _fixture.Create<string>();
         }
@@ -79,7 +80,7 @@ namespace RentCRL.Tests.Utils
             return this;
         }
 
-        public ContractBuilder WithDates(DateTimeOffset startDate, DateTimeOffset? endDate)
+        public ContractBuilder WithDates(DateOnly startDate, DateOnly? endDate)
         {
             _startDate = startDate;
             _endDate = endDate;
@@ -110,32 +111,31 @@ namespace RentCRL.Tests.Utils
             return this;
         }
 
-        public ContractBuilder WithPreviousRents(params PreviousRent[] previousRents)
+        public ContractBuilder WithRentChange(RentPeriod effectiveFrom, decimal rent, decimal charges, decimal familyAllowanceFundAmount)
         {
-            _previousRents = [.. previousRents];
+            _rentChanges.Add(new Rent(Guid.NewGuid(), effectiveFrom, rent, charges, familyAllowanceFundAmount, RentChangeReason.Revision));
             return this;
         }
 
         public Contract Create()
         {
+            var initialRent = new Rent(Guid.NewGuid(), RentPeriod.From(_startDate), _rent, _charges, _familyAllowanceFundAmount, RentChangeReason.Initial);
+
             return new Contract(
                 _id,
                 _ownerId,
                 _propertyId,
                 _tenantId,
                 _tenantEmail,
-                _rent,
-                _charges,
+                [initialRent, .. _rentChanges],
                 _deposit,
-                _familyAllowanceFundAmount,
                 _startDate,
                 _endDate,
                 _note,
                 _created,
                 null,
                 _virtualIban,
-                _electronicReceiptAcceptedAt,
-                _previousRents
+                _electronicReceiptAcceptedAt
             );
         }
     }

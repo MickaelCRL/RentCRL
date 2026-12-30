@@ -2,6 +2,8 @@
 {
     // Amounts due for one contract over one rental month
     public record RentDue(
+        // Rent of the contract that applies this month
+        Guid RentId,
         DateOnly OccupancyStart,
         DateOnly OccupancyEnd,
         decimal Rent,

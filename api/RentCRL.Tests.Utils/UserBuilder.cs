@@ -13,7 +13,7 @@ namespace RentCRL.Tests.Utils
 
         public override User Create()
         {
-            return new User(_id, _auth0Id, _firstName, _lastName, _email, _phoneNumber, _userType);
+            return new User(_id, _auth0Id, _firstName, _lastName, _email, _phoneNumber, []);
         }
     }
 }

@@ -3,21 +3,11 @@ import { useAuth0 } from "@auth0/auth0-react";
 import { useNavigate } from "react-router-dom";
 import { Box, Button, CircularProgress, TextField } from "@mui/material";
 import AuthLayout from "../components/layout/AuthLayout";
-import CompanyFields from "../components/profile/CompanyFields";
-import AddressFields from "../components/ui/AddressFields";
 import { FormRow, FormSection } from "../components/ui/FormCard";
 import { useNotification } from "../contexts/NotificationContext";
 import { useUserContext } from "../contexts/UserContext";
-import Address from "../model/Address";
-import Owner from "../model/Owner";
 import Regexes from "../model/Regexes";
-import { createOwnerAsync } from "../services/users/ownerServices";
-import { emptyAddress, isAddressComplete } from "../utils/address";
-import {
-  getCompanyValues,
-  isCompanyComplete,
-  toCompanyRequest,
-} from "../utils/company";
+import { createUserAsync } from "../services/users/userServices";
 
 const Registration = () => {
   const { user, isAuthenticated } = useAuth0();
@@ -30,8 +20,6 @@ const Registration = () => {
   const [lastName, setLastName] = useState(user?.family_name || "");
   const [phoneNumber, setPhoneNumber] = useState("");
   const [phoneNumberError, setPhoneNumberError] = useState("");
-  const [address, setAddress] = useState<Address>(emptyAddress);
-  const [company, setCompany] = useState(() => getCompanyValues());
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
@@ -40,9 +28,7 @@ const Registration = () => {
     if (!isAuthenticated) {
       navigate("/");
     } else if (userContext?.id) {
-      navigate("/dashboard");
-    } else if (!userContext?.entityType) {
-      navigate("/select-role");
+      navigate(userContext.roles?.length ? "/dashboard" : "/welcome");
     }
   }, [isAuthenticated, isUserContextLoading, navigate, userContext]);
 
@@ -62,20 +48,15 @@ const Registration = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    const owner: Owner = {
-      lastName: lastName.trim(),
-      firstName: firstName.trim(),
-      phoneNumber,
-      entityType: "Owner",
-      address,
-      ...toCompanyRequest(company),
-    };
-
     setIsSubmitting(true);
     try {
-      const response = await createOwnerAsync(owner);
-      setUserContext(response);
-      navigate("/dashboard");
+      const newUser = await createUserAsync({
+        firstName: firstName.trim(),
+        lastName: lastName.trim(),
+        phoneNumber,
+      });
+      setUserContext(newUser);
+      navigate("/welcome");
     } catch {
       notify("Votre profil n'a pas pu être créé. Réessayez.", "error");
     } finally {
@@ -87,17 +68,14 @@ const Registration = () => {
     firstName.trim() !== "" &&
     lastName.trim() !== "" &&
     phoneNumber !== "" &&
-    phoneNumberError === "" &&
-    isAddressComplete(address) &&
-    isCompanyComplete(company);
+    phoneNumberError === "";
 
   if (!user) return null;
 
   return (
     <AuthLayout
       title="Complétez votre profil"
-      subtitle="Ces informations figureront sur les quittances de vos locataires."
-      maxWidth={640}
+      subtitle="Quelques informations pour créer votre compte."
     >
       <Box
         component="form"
@@ -105,7 +83,6 @@ const Registration = () => {
         sx={{ display: "flex", flexDirection: "column", gap: 3 }}
       >
         <FormSection title="Informations personnelles">
-          <CompanyFields values={company} onChange={setCompany} />
           <FormRow>
             <TextField
               label="Prénom"
@@ -131,17 +108,6 @@ const Registration = () => {
           />
         </FormSection>
 
-        <FormSection
-          title="Adresse légale"
-          description={
-            company.isCompany
-              ? "Celle du siège de la société, comme sur le Kbis."
-              : undefined
-          }
-        >
-          <AddressFields address={address} onChange={setAddress} />
-        </FormSection>
-
         <Button
           type="submit"
           variant="contained"
@@ -152,7 +118,7 @@ const Registration = () => {
           {isSubmitting ? (
             <CircularProgress size={22} color="inherit" />
           ) : (
-            "Terminer l'inscription"
+            "Continuer"
           )}
         </Button>
       </Box>

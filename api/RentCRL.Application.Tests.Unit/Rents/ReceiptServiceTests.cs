@@ -18,16 +18,15 @@ namespace RentCRL.Application.Tests.Unit.Rents
 
         private Mock<IDateTimeProvider> _dateTimeProviderMock;
         private Mock<IRentPaymentRepository> _rentPaymentRepositoryMock;
-        private Mock<IOwnerRepository> _ownerRepositoryMock;
-        private Mock<ITenantRepository> _tenantRepositoryMock;
+        private Mock<IUserRepository> _userRepositoryMock;
         private Mock<IPropertyRepository> _propertyRepositoryMock;
         private Mock<IContractRepository> _contractRepositoryMock;
         private Mock<IReceiptGenerator> _receiptGeneratorMock;
         private Mock<IEmailService> _emailServiceMock;
         private ReceiptService _receiptService;
 
-        private Owner _owner;
-        private Tenant _tenant;
+        private User _owner;
+        private User _tenant;
         private Property _property;
         private RentPayment _rentPayment;
 
@@ -36,8 +35,7 @@ namespace RentCRL.Application.Tests.Unit.Rents
         {
             _dateTimeProviderMock = new Mock<IDateTimeProvider>();
             _rentPaymentRepositoryMock = new Mock<IRentPaymentRepository>();
-            _ownerRepositoryMock = new Mock<IOwnerRepository>();
-            _tenantRepositoryMock = new Mock<ITenantRepository>();
+            _userRepositoryMock = new Mock<IUserRepository>();
             _propertyRepositoryMock = new Mock<IPropertyRepository>();
             _contractRepositoryMock = new Mock<IContractRepository>();
             _receiptGeneratorMock = new Mock<IReceiptGenerator>();
@@ -47,17 +45,17 @@ namespace RentCRL.Application.Tests.Unit.Rents
             _tenant = TenantBuilder.Build().Create();
             _property = PropertyBuilder.Build().WithOwnerId(_owner.Id).Create();
             _rentPayment = new RentPayment(
-                Guid.NewGuid(), _owner.Id, _tenant.Id, _property.Id, "2026-03",
-                new DateTimeOffset(2026, 3, 1, 0, 0, 0, TimeSpan.Zero),
-                new DateTimeOffset(2026, 3, 31, 0, 0, 0, TimeSpan.Zero),
+                Guid.NewGuid(), _owner.Id, _tenant.Id, _property.Id, Guid.NewGuid(), new RentPeriod(2026, 3),
+                new DateOnly(2026, 3, 1),
+                new DateOnly(2026, 3, 31),
                 800m, 50m, 200m, Now
             );
 
             _dateTimeProviderMock.Setup(p => p.UtcNow).Returns(Now);
             SetupContract(electronicReceiptAcceptedAt: Now);
             _rentPaymentRepositoryMock.Setup(r => r.GetByIdAsync(_rentPayment.Id)).ReturnsAsync(_rentPayment);
-            _ownerRepositoryMock.Setup(r => r.GetByIdAsync(_owner.Id)).ReturnsAsync(_owner);
-            _tenantRepositoryMock.Setup(r => r.GetByIdAsync(_tenant.Id)).ReturnsAsync(_tenant);
+            _userRepositoryMock.Setup(r => r.GetByIdAsync(_owner.Id)).ReturnsAsync(_owner);
+            _userRepositoryMock.Setup(r => r.GetByIdAsync(_tenant.Id)).ReturnsAsync(_tenant);
             _propertyRepositoryMock.Setup(r => r.GetByIdAsync(_property.Id)).ReturnsAsync(_property);
             _receiptGeneratorMock.Setup(g => g.GenerateReceipt(It.IsAny<RentReceipt>())).Returns([1, 2, 3]);
             _emailServiceMock.Setup(s => s.SendEmailAsync(It.IsAny<EmailMessage>())).ReturnsAsync(Result.Success());
@@ -65,8 +63,7 @@ namespace RentCRL.Application.Tests.Unit.Rents
             _receiptService = new ReceiptService(
                 _dateTimeProviderMock.Object,
                 _rentPaymentRepositoryMock.Object,
-                _ownerRepositoryMock.Object,
-                _tenantRepositoryMock.Object,
+                _userRepositoryMock.Object,
                 _propertyRepositoryMock.Object,
                 _contractRepositoryMock.Object,
                 _receiptGeneratorMock.Object,
@@ -103,7 +100,7 @@ namespace RentCRL.Application.Tests.Unit.Rents
         public async Task GetOwnerReceiptAsync_OwnerIsCompany_ReceiptIssuedByCompany()
         {
             var company = OwnerBuilder.Build().WithCompany("SCI Les Lilas", "123456789").Create();
-            _ownerRepositoryMock
+            _userRepositoryMock
                 .Setup(r => r.GetByIdAsync(_owner.Id))
                 .ReturnsAsync(company);
 

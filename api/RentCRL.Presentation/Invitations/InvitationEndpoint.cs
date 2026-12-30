@@ -13,11 +13,16 @@ namespace RentCRL.Presentation.Invitations
 {
     public static class InvitationEndpoint
     {
+        public const string PendingInvitationsRoute = "/invitations";
         public const string InvitationRoute = "/invitations/{contractId:guid}";
         public const string AcceptInvitationRoute = "/invitations/{contractId:guid}/accept";
 
         public static void MapInvitationEndpoint(this IEndpointRouteBuilder app)
         {
+            app.MapGet(PendingInvitationsRoute, GetPendingInvitations)
+                .RequireAuthorization()
+                .WithName("GetPendingInvitations");
+
             app.MapGet(InvitationRoute, GetInvitation)
                 .RequireAuthorization()
                 .WithName("GetInvitation");
@@ -25,6 +30,24 @@ namespace RentCRL.Presentation.Invitations
             app.MapPost(AcceptInvitationRoute, AcceptInvitation)
                 .RequireAuthorization()
                 .WithName("AcceptInvitation");
+        }
+
+        internal static async Task<IResult> GetPendingInvitations(IInvitationService invitationService, ClaimsPrincipal user)
+        {
+            var email = user.GetEmail();
+            if (string.IsNullOrEmpty(email))
+                return Results.Unauthorized();
+
+            // The invitation link proves that the email belongs to the user. Without it, only a verified email does.
+            if (!user.IsEmailVerified())
+                return Results.Ok(new List<InvitationModel>());
+
+            var result = await invitationService.GetPendingInvitationsAsync(email);
+
+            if (result.IsSuccess)
+                return Results.Ok(result.Value.Select(i => i.ToModel()).ToList());
+
+            return Results.Problem(statusCode: StatusCodes.Status500InternalServerError);
         }
 
         internal static async Task<IResult> GetInvitation(
@@ -87,7 +110,7 @@ namespace RentCRL.Presentation.Invitations
                 return Results.Forbid();
 
             // The code lets the frontend display the right message for each conflict
-            if (result.Error == ContractErrors.TenantAlreadyAssigned || result.Error == UserErrors.EmailAlreadyUsedByOwner)
+            if (result.Error == ContractErrors.TenantAlreadyAssigned || result.Error == ContractErrors.OwnerCannotBeTenant)
                 return Results.Conflict(new { code = result.Error.Code });
 
             if (result.Error == UserErrors.TenantProfileRequired)

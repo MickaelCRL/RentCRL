@@ -35,24 +35,14 @@ namespace RentCRL.Infrastructure.Properties
             return results;
         }
 
-        public async Task<Property> UpdatePropertyAsync(Guid propertyId, string name, decimal surface, string status, Address address)
+        public async Task<Property> UpdatePropertyAsync(Guid propertyId, string name, decimal surface, Address address)
         {
-            var stringId = propertyId.ToString();
-            var patchOperations = new List<PatchOperation>
-            {
-                PatchOperation.Replace("/Name", name),
-                PatchOperation.Replace("/Surface", surface),
-                PatchOperation.Replace("/Status", status),
-                PatchOperation.Replace("/Address", address),
-            };
-
-            var response = await GetContainer().PatchItemAsync<Property>(
-                id: stringId,
-                partitionKey: new PartitionKey(stringId),
-                patchOperations
-            );
-
-            return response;
+            return await PatchAsync(propertyId,
+            [
+                PatchOperation.Replace("/name", name),
+                PatchOperation.Replace("/surface", surface),
+                PatchOperation.Replace("/address", address),
+            ]);
         }
     }
 }

@@ -7,11 +7,11 @@ import AppShell from "./layout/AppShell";
 import SpinnerLoading from "./ui/SpinnerLoading";
 import ErrorState from "./ui/ErrorState";
 
-// Guard for every authenticated page: requires an Auth0 session AND a RentCRL
-// profile, then mounts the application frame once.
+// Guard for every authenticated page: requires an Auth0 session, a RentCRL
+// profile and at least one role, then mounts the application frame once.
 const Layout = () => {
   const { user, isLoading, isAuthenticated } = useAuth0();
-  const { userContext, setUserContext } = useUserContext();
+  const { userContext, setUserContext, activeRole } = useUserContext();
   const navigate = useNavigate();
   const email = user?.email || "";
   const {
@@ -32,11 +32,13 @@ const Layout = () => {
     if (userSwr && userSwr.id !== userContext?.id) {
       setUserContext(userSwr);
     } else if (isNotFound && !userContext?.id) {
-      navigate("/select-role");
+      navigate("/registration");
+    } else if (userContext?.id && !activeRole) {
+      navigate("/welcome");
     }
-  }, [isAuthenticated, isLoading, userSwr, isNotFound, userContext?.id, navigate, setUserContext]);
+  }, [isAuthenticated, isLoading, userSwr, isNotFound, userContext?.id, activeRole, navigate, setUserContext]);
 
-  if (!userContext?.id) {
+  if (!userContext?.id || !activeRole) {
     if (isError && !isNotFound && !isLoadingSwr) {
       return <ErrorState message="Impossible de charger votre profil." />;
     }

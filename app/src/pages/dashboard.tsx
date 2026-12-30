@@ -3,9 +3,9 @@ import TenantDashboard from "../components/dashboard/TenantDashboard";
 import { useUserContext } from "../contexts/UserContext";
 
 function Dashboard() {
-  const { userContext } = useUserContext();
+  const { activeRole } = useUserContext();
 
-  return userContext?.entityType === "Owner" ? (
+  return activeRole === "Owner" ? (
     <OwnerDashboard />
   ) : (
     <TenantDashboard />

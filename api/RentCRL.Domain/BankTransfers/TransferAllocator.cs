@@ -37,7 +37,7 @@ namespace RentCRL.Domain.BankTransfers
                 && GetReceivedAmount(transfers, contract.Id, period, BankTransferSource.FamilyAllowanceFund) == 0;
 
             return isWithinTenantShare || isWholeRent
-                ? [new TransferAllocation(contract.Id, period.ToString(), amount)]
+                ? [new TransferAllocation(contract.Id, period, amount)]
                 : [];
         }
 
@@ -45,7 +45,7 @@ namespace RentCRL.Domain.BankTransfers
         // Without any name, only the exact total of several tenants is accepted, as one transfer may pay for all of them.
         public static List<TransferAllocation> AllocateHousingAid(
             IReadOnlyCollection<Contract> contracts,
-            IReadOnlyCollection<Tenant> tenants,
+            IReadOnlyCollection<User> tenants,
             string label,
             decimal amount,
             DateOnly receivedOn,
@@ -68,7 +68,7 @@ namespace RentCRL.Domain.BankTransfers
                         && RentCalculator.IsActiveDuring(c, period)
                         && !IsPaid(c, period, rentPayments)
                         && GetReceivedAmount(transfers, c.Id, period, BankTransferSource.FamilyAllowanceFund) == 0)
-                    .Select(c => new TransferAllocation(c.Id, period.ToString(), RentCalculator.ComputeDue(c, period).FamilyAllowanceFundAmount))
+                    .Select(c => new TransferAllocation(c.Id, period, RentCalculator.ComputeDue(c, period).FamilyAllowanceFundAmount))
                     .Where(a => a.Amount > 0)
                     .ToList();
 
@@ -126,7 +126,7 @@ namespace RentCRL.Domain.BankTransfers
             }
 
             return rents
-                .Select((rent, i) => new TransferAllocation(rent.ContractId, rent.Period.ToString(), amounts[i]))
+                .Select((rent, i) => new TransferAllocation(rent.ContractId, rent.Period, amounts[i]))
                 .Where(a => a.Amount > 0)
                 .ToList();
         }
@@ -136,7 +136,7 @@ namespace RentCRL.Domain.BankTransfers
             return transfers
                 .Where(t => t.Source == source)
                 .SelectMany(t => t.Allocations)
-                .Where(a => a.ContractId == contractId && a.Period == period.ToString())
+                .Where(a => a.ContractId == contractId && a.Period == period)
                 .Sum(a => a.Amount);
         }
 
@@ -148,7 +148,7 @@ namespace RentCRL.Domain.BankTransfers
                 : null;
         }
 
-        private static HashSet<Guid> GetNamedTenantIds(IReadOnlyCollection<Tenant> tenants, string label)
+        private static HashSet<Guid> GetNamedTenantIds(IReadOnlyCollection<User> tenants, string label)
         {
             var named = tenants.Where(t => TransferLabel.ContainsName(label, t.LastName)).ToList();
 
@@ -184,7 +184,7 @@ namespace RentCRL.Domain.BankTransfers
 
         private static bool IsPaid(Contract contract, RentPeriod period, IEnumerable<RentPayment> rentPayments)
         {
-            return rentPayments.Any(p => p.ContractId == contract.Id && p.Period == period.ToString());
+            return rentPayments.Any(p => p.ContractId == contract.Id && p.Period == period);
         }
     }
 }

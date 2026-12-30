@@ -15,8 +15,16 @@ export function formatCurrency(value?: number | null) {
     : currencyFormatter.format(value);
 }
 
+// A day without time is read as UTC by Date: it would become the day before in the French Caribbean
+function parseDate(value: string) {
+  if (value.length > 10) return new Date(value);
+
+  const [year, month, day] = value.split("-").map(Number);
+  return new Date(year, month - 1, day);
+}
+
 export function formatDate(value?: string | null) {
-  return value ? dateFormatter.format(new Date(value)) : "—";
+  return value ? dateFormatter.format(parseDate(value)) : "—";
 }
 
 const shortDateFormatter = new Intl.DateTimeFormat("fr-FR", {
@@ -27,7 +35,7 @@ const shortDateFormatter = new Intl.DateTimeFormat("fr-FR", {
 
 // "29/12/2026": never wraps, for narrow table columns
 export function formatShortDate(value?: string | null) {
-  return value ? shortDateFormatter.format(new Date(value)) : "—";
+  return value ? shortDateFormatter.format(parseDate(value)) : "—";
 }
 
 const periodFormatter = new Intl.DateTimeFormat("fr-FR", {

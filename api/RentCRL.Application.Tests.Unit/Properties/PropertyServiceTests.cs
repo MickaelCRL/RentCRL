@@ -82,7 +82,7 @@ namespace RentCRL.Application.Tests.Unit.Properties
         }
 
         [Test, AutoData]
-        public async Task CreatePropertyAsync_PropertyNotExist_CreateProperty(Guid id, string name, decimal surface, string status, Address address, Guid ownerId)
+        public async Task CreatePropertyAsync_PropertyNotExist_CreateProperty(Guid id, string name, decimal surface, Address address, Guid ownerId)
         {
             // Arrange
             _guidProviderMock
@@ -97,29 +97,28 @@ namespace RentCRL.Application.Tests.Unit.Properties
                 .ReturnsAsync(propertyCreated);
 
             // Act
-            await _propertyService.CreatePropertyAsync(name, surface, status, address, ownerId);
+            await _propertyService.CreatePropertyAsync(name, surface, address, ownerId);
 
             // Assert
             propertyCreated.ShouldNotBeNull();
             propertyCreated.Id.ShouldBe(id);
             propertyCreated.Name.ShouldBe(name);
             propertyCreated.Surface.ShouldBe(surface);
-            propertyCreated.Status.ShouldBe(status);
             propertyCreated.Address.ShouldBe(address);
             propertyCreated.OwnerId.ShouldBe(ownerId);
         }
 
         [Test, AutoData]
-        public async Task UpdatePropertyAsync_PropertyNotExist_ReturnFailure(Guid id, string name, decimal surface, string status, Address address)
+        public async Task UpdatePropertyAsync_PropertyNotExist_ReturnFailure(Guid id, string name, decimal surface, Address address)
         {
             _propertyRepositoryMock
                .Setup(r => r.GetByIdAsync(id))
                .ReturnsAsync((Property) null);
 
-            var response = await _propertyService.UpdatePropertyAsync(id, name, surface, status, address);
+            var response = await _propertyService.UpdatePropertyAsync(id, name, surface, address);
 
             response.Error.ShouldBe(PropertyErrors.CouldNotFoundPropertyById);
-            _propertyRepositoryMock.Verify(r => r.UpdatePropertyAsync(id, name, surface, status, address), Times.Never);
+            _propertyRepositoryMock.Verify(r => r.UpdatePropertyAsync(id, name, surface, address), Times.Never);
         }
 
         [Test, AutoData]

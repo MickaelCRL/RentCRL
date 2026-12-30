@@ -13,7 +13,7 @@ import {
 import { ReactElement } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useUserContext } from "../../contexts/UserContext";
-import User from "../../model/User";
+import { Role } from "../../model/User";
 
 interface NavItem {
   label: string;
@@ -21,7 +21,7 @@ interface NavItem {
   icon: ReactElement;
 }
 
-const navItemsByRole: Record<NonNullable<User["entityType"]>, NavItem[]> = {
+const navItemsByRole: Record<Role, NavItem[]> = {
   Owner: [
     { label: "Accueil", path: "/dashboard", icon: <HomeOutlinedIcon /> },
     { label: "Biens", path: "/properties", icon: <HomeWorkOutlinedIcon /> },
@@ -44,12 +44,10 @@ interface SideNavProps {
 }
 
 function SideNav({ isCollapsed, onNavigate }: SideNavProps) {
-  const { userContext } = useUserContext();
+  const { activeRole } = useUserContext();
   const { pathname } = useLocation();
 
-  const items = userContext?.entityType
-    ? navItemsByRole[userContext.entityType]
-    : [];
+  const items = activeRole ? navItemsByRole[activeRole] : [];
 
   const isActive = (path: string) =>
     pathname === path || pathname.startsWith(`${path}/`);

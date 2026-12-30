@@ -13,7 +13,7 @@ namespace RentCRL.Presentation.Users
                 user.LastName,
                 user.Email,
                 user.PhoneNumber,
-                user.EntityType
+                user.Roles.Select(r => r.ToString()).ToList()
             );
         }
     }

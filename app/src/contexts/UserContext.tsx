@@ -1,24 +1,32 @@
 import {
   createContext,
+  useCallback,
   useContext,
   useState,
   ReactNode,
   useEffect,
 } from "react";
-import User from "../model/User";
+import { useSWRConfig } from "swr";
+import User, { Role } from "../model/User";
 import { AxiosError } from "axios";
 import { useAuth0 } from "@auth0/auth0-react";
 import { getCurrentUserAsync } from "../services/users/userServices";
+import { getSavedRole, resolveActiveRole, saveRole } from "../utils/activeRole";
 
 interface UserContextType {
   userContext?: User;
   setUserContext: (userContext: User) => void;
+  // Space being used, undefined as long as the user has no role
+  activeRole?: Role;
+  setActiveRole: (role: Role) => void;
   isUserContextLoading: boolean;
 }
 
 const UserContext = createContext<UserContextType>({
   userContext: undefined,
   setUserContext: () => {},
+  activeRole: undefined,
+  setActiveRole: () => {},
   isUserContextLoading: true,
 });
 
@@ -27,7 +35,8 @@ interface UserProviderProps {
 }
 
 export const UserProvider = ({ children }: UserProviderProps) => {
-  const [userContext, setUserContext] = useState<User>();
+  const [userContext, setUser] = useState<User>();
+  const [preferredRole, setPreferredRole] = useState(getSavedRole);
   const [isUserContextLoading, setIsUserContextLoading] = useState(true);
 
   const {
@@ -35,6 +44,23 @@ export const UserProvider = ({ children }: UserProviderProps) => {
     isAuthenticated,
     isLoading: isAuth0Loading,
   } = useAuth0();
+
+  const { mutate } = useSWRConfig();
+  const email = auth0User?.email;
+
+  // The cached profile must follow, otherwise the guards would still see the old roles
+  const setUserContext = useCallback(
+    (user: User) => {
+      setUser(user);
+      if (email) mutate(["users", email], user, { revalidate: false });
+    },
+    [email, mutate],
+  );
+
+  const setActiveRole = useCallback((role: Role) => {
+    saveRole(role);
+    setPreferredRole(role);
+  }, []);
 
   useEffect(() => {
     if (isAuth0Loading) return;
@@ -46,7 +72,7 @@ export const UserProvider = ({ children }: UserProviderProps) => {
           const dbUser = await getCurrentUserAsync();
 
           if (dbUser) {
-            setUserContext(dbUser);
+            setUser(dbUser);
           }
         } catch (error) {
           // A new user has no profile yet: the registration creates it
@@ -68,6 +94,8 @@ export const UserProvider = ({ children }: UserProviderProps) => {
       value={{
         userContext,
         setUserContext,
+        activeRole: resolveActiveRole(userContext?.roles, preferredRole),
+        setActiveRole,
         isUserContextLoading,
       }}
     >

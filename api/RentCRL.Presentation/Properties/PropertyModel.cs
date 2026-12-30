@@ -7,7 +7,6 @@ namespace RentCRL.Presentation.Properties
         Guid Id,
         string Name,
         decimal Surface,
-        string Status,
         AddressModel Address,
         Guid OwnerId
     )

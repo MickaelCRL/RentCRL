@@ -10,8 +10,8 @@ namespace RentCRL.Domain.RentPayments
 
         public static bool IsActiveDuring(Contract contract, RentPeriod period)
         {
-            var start = DateOnly.FromDateTime(contract.StartDate.Date);
-            var end = contract.EndDate.HasValue ? DateOnly.FromDateTime(contract.EndDate.Value.Date) : DateOnly.MaxValue;
+            var start = contract.StartDate;
+            var end = contract.EndDate ?? DateOnly.MaxValue;
 
             return start <= period.LastDay && end >= period.FirstDay;
         }
@@ -24,8 +24,8 @@ namespace RentCRL.Domain.RentPayments
             if (!IsActiveDuring(contract, period))
                 throw new InvalidOperationException($"Contract {contract.Id} is not active during {period}.");
 
-            var start = DateOnly.FromDateTime(contract.StartDate.Date);
-            var end = contract.EndDate.HasValue ? DateOnly.FromDateTime(contract.EndDate.Value.Date) : DateOnly.MaxValue;
+            var start = contract.StartDate;
+            var end = contract.EndDate ?? DateOnly.MaxValue;
 
             var occupancyStart = start > period.FirstDay ? start : period.FirstDay;
             var occupancyEnd = end < period.LastDay ? end : period.LastDay;
@@ -33,14 +33,14 @@ namespace RentCRL.Domain.RentPayments
             var occupiedDays = occupancyEnd.DayNumber - occupancyStart.DayNumber + 1;
             var isFullMonth = occupiedDays == period.DaysInMonth;
 
-            var amounts = RentHistory.GetAmounts(contract, period);
-            var rent = isFullMonth ? amounts.Rent : Prorate(amounts.Rent, occupiedDays, period.DaysInMonth);
-            var charges = isFullMonth ? amounts.Charges : Prorate(amounts.Charges, occupiedDays, period.DaysInMonth);
+            var appliedRent = RentHistory.GetRent(contract, period);
+            var rent = isFullMonth ? appliedRent.Amount : Prorate(appliedRent.Amount, occupiedDays, period.DaysInMonth);
+            var charges = isFullMonth ? appliedRent.Charges : Prorate(appliedRent.Charges, occupiedDays, period.DaysInMonth);
 
             var isMoveInMonth = RentPeriod.From(start) == period;
-            var familyAllowanceFundAmount = isMoveInMonth ? 0 : Math.Min(amounts.FamilyAllowanceFundAmount, rent + charges);
+            var familyAllowanceFundAmount = isMoveInMonth ? 0 : Math.Min(appliedRent.FamilyAllowanceFundAmount, rent + charges);
 
-            return new RentDue(occupancyStart, occupancyEnd, rent, charges, familyAllowanceFundAmount);
+            return new RentDue(appliedRent.Id, occupancyStart, occupancyEnd, rent, charges, familyAllowanceFundAmount);
         }
 
         public static RentStatus GetStatus(RentPeriod period, bool isPaid, DateOnly today)

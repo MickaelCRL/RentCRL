@@ -14,7 +14,7 @@ namespace RentCRL.Application.Rents
         private readonly IContractRepository _contractRepository;
         private readonly IRentPaymentRepository _rentPaymentRepository;
         private readonly IPropertyRepository _propertyRepository;
-        private readonly ITenantRepository _tenantRepository;
+        private readonly IUserRepository _userRepository;
         private readonly IBankTransferRepository _bankTransferRepository;
 
         public RentService(
@@ -22,7 +22,7 @@ namespace RentCRL.Application.Rents
             IContractRepository contractRepository,
             IRentPaymentRepository rentPaymentRepository,
             IPropertyRepository propertyRepository,
-            ITenantRepository tenantRepository,
+            IUserRepository userRepository,
             IBankTransferRepository bankTransferRepository
         )
         {
@@ -30,7 +30,7 @@ namespace RentCRL.Application.Rents
             _contractRepository = contractRepository;
             _rentPaymentRepository = rentPaymentRepository;
             _propertyRepository = propertyRepository;
-            _tenantRepository = tenantRepository;
+            _userRepository = userRepository;
             _bankTransferRepository = bankTransferRepository;
         }
 
@@ -46,12 +46,12 @@ namespace RentCRL.Application.Rents
             if (activeContracts.Count == 0)
                 return new List<RentLine>();
 
-            var payments = await _rentPaymentRepository.GetByOwnerIdAndPeriodAsync(ownerId, period.ToString()) ?? [];
+            var payments = await _rentPaymentRepository.GetByOwnerIdAndPeriodAsync(ownerId, period) ?? [];
             var paymentsByContract = payments.ToDictionary(p => p.ContractId);
 
             var properties = await _propertyRepository.GetPropertiesByOwnerIdAsync(ownerId) ?? [];
             var tenantIds = activeContracts.Select(c => c.TenantId!.Value).Distinct().ToList();
-            var tenants = await _tenantRepository.GetByIdsAsync(tenantIds) ?? [];
+            var tenants = await _userRepository.GetByIdsAsync(tenantIds) ?? [];
 
             var transfers = await _bankTransferRepository.GetByOwnerIdAsync(ownerId) ?? [];
             var today = FrenchCalendar.Today(_dateTimeProvider);
@@ -85,7 +85,7 @@ namespace RentCRL.Application.Rents
 
             var properties = await _propertyRepository.GetPropertiesByOwnerIdAsync(ownerId) ?? [];
             var tenantIds = contracts.Select(c => c.TenantId!.Value).Distinct().ToList();
-            var tenants = await _tenantRepository.GetByIdsAsync(tenantIds) ?? [];
+            var tenants = await _userRepository.GetByIdsAsync(tenantIds) ?? [];
 
             var transfers = await _bankTransferRepository.GetByOwnerIdAsync(ownerId) ?? [];
             var today = FrenchCalendar.Today(_dateTimeProvider);
@@ -97,7 +97,7 @@ namespace RentCRL.Application.Rents
                 var tenant = tenants.FirstOrDefault(t => t.Id == contract.TenantId);
 
                 lines.AddRange(GetTrackedPeriods(contract, today)
-                    .Where(period => !paidRents.Contains((contract.Id, period.ToString())))
+                    .Where(period => !paidRents.Contains((contract.Id, period)))
                     .Select(period => ToRentLine(contract, property, tenant, period, today, transfers)));
             }
 
@@ -131,7 +131,7 @@ namespace RentCRL.Application.Rents
             if (FrenchCalendar.ToFrenchDate(paidAt) > FrenchCalendar.Today(_dateTimeProvider))
                 return RentPaymentErrors.PaidAtInFuture;
 
-            var existingPayment = await _rentPaymentRepository.GetByContractIdAndPeriodAsync(contractId, period.ToString());
+            var existingPayment = await _rentPaymentRepository.GetByContractIdAndPeriodAsync(contractId, period);
             if (existingPayment != null)
                 return RentPaymentErrors.RentAlreadyPaid;
 
@@ -147,9 +147,10 @@ namespace RentCRL.Application.Rents
                 contract.OwnerId,
                 contract.TenantId.Value,
                 contract.PropertyId,
-                period.ToString(),
-                ToUtcMidnight(due.OccupancyStart),
-                ToUtcMidnight(due.OccupancyEnd),
+                due.RentId,
+                period,
+                due.OccupancyStart,
+                due.OccupancyEnd,
                 due.Rent,
                 due.Charges,
                 housingAid,
@@ -196,9 +197,9 @@ namespace RentCRL.Application.Rents
                 .OrderByDescending(p => p.Period)
                 .Select(p => new TenantRentPayment(
                     p.Id,
-                    p.Period,
+                    p.Period.ToString(),
                     propertyNames[p.PropertyId],
-                    p.Rent,
+                    p.Amount,
                     p.Charges,
                     p.FamilyAllowanceFundAmount,
                     p.PaidAt
@@ -206,7 +207,7 @@ namespace RentCRL.Application.Rents
                 .ToList();
         }
 
-        private static RentLine ToRentLine(Contract contract, Property property, Tenant tenant, RentPayment payment, List<BankTransfer> transfers)
+        private static RentLine ToRentLine(Contract contract, Property property, User tenant, RentPayment payment, List<BankTransfer> transfers)
         {
             return new RentLine(
                 contract.Id,
@@ -215,10 +216,10 @@ namespace RentCRL.Application.Rents
                 contract.TenantId!.Value,
                 tenant?.FirstName ?? string.Empty,
                 tenant?.LastName ?? string.Empty,
-                payment.Period,
-                DateOnly.FromDateTime(payment.OccupancyStart.Date),
-                DateOnly.FromDateTime(payment.OccupancyEnd.Date),
-                payment.Rent,
+                payment.Period.ToString(),
+                payment.OccupancyStart,
+                payment.OccupancyEnd,
+                payment.Amount,
                 payment.Charges,
                 payment.FamilyAllowanceFundAmount,
                 RentStatus.Paid,
@@ -231,7 +232,7 @@ namespace RentCRL.Application.Rents
             );
         }
 
-        private static RentLine ToRentLine(Contract contract, Property property, Tenant tenant, RentPeriod period, DateOnly today, List<BankTransfer> transfers)
+        private static RentLine ToRentLine(Contract contract, Property property, User tenant, RentPeriod period, DateOnly today, List<BankTransfer> transfers)
         {
             var due = RentCalculator.ComputeDue(contract, period);
             var tenantAmount = TransferAllocator.GetReceivedAmount(transfers, contract.Id, period, BankTransferSource.Tenant);
@@ -262,7 +263,7 @@ namespace RentCRL.Application.Rents
         // The months before the lease was entered in RentCRL were paid outside of it: they are not reported as unpaid
         private static List<RentPeriod> GetTrackedPeriods(Contract contract, DateOnly today)
         {
-            var start = DateOnly.FromDateTime(contract.StartDate.Date);
+            var start = contract.StartDate;
             var created = contract.Created.HasValue ? FrenchCalendar.ToFrenchDate(contract.Created.Value) : start;
             var last = RentPeriod.From(today).Next();
 
@@ -274,11 +275,6 @@ namespace RentCRL.Application.Rents
             }
 
             return periods;
-        }
-
-        private static DateTimeOffset ToUtcMidnight(DateOnly date)
-        {
-            return new DateTimeOffset(date.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
         }
     }
 }

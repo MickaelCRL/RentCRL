@@ -6,26 +6,26 @@ namespace RentCRL.Application.Users
 {
     public class TenantService : ITenantService
     {
-        private readonly ITenantRepository _tenantRepository;
+        private readonly IUserRepository _userRepository;
         private readonly IContractRepository _contractRepository;
 
-        public TenantService(ITenantRepository tenantRepository, IContractRepository contractRepository)
+        public TenantService(IUserRepository userRepository, IContractRepository contractRepository)
         {
-            _tenantRepository = tenantRepository;
+            _userRepository = userRepository;
             _contractRepository = contractRepository;
         }
 
-        public async Task<Result<Tenant>> GetTenantByIdAsync(Guid tenantId)
+        public async Task<Result<User>> GetTenantByIdAsync(Guid tenantId)
         {
-            var tenant = await _tenantRepository.GetByIdAsync(tenantId);
-            if (tenant == null)
+            var tenant = await _userRepository.GetByIdAsync(tenantId);
+            if (tenant == null || !tenant.IsTenant)
                 return UserErrors.CouldNotFindUserWithId;
 
             return tenant;
         }
 
         // Tenants who accepted an invitation on one of the owner's contracts
-        public async Task<Result<List<Tenant>>> GetTenantsByOwnerIdAsync(Guid ownerId)
+        public async Task<Result<List<User>>> GetTenantsByOwnerIdAsync(Guid ownerId)
         {
             var contracts = await _contractRepository.GetContractsByOwnerIdAsync(ownerId) ?? [];
 
@@ -36,19 +36,19 @@ namespace RentCRL.Application.Users
                 .ToList();
 
             if (tenantIds.Count == 0)
-                return new List<Tenant>();
+                return new List<User>();
 
-            var tenants = await _tenantRepository.GetByIdsAsync(tenantIds);
+            var tenants = await _userRepository.GetByIdsAsync(tenantIds);
             return tenants ?? [];
         }
 
-        public async Task<Result<Tenant>> UpdateTenantAsync(Guid tenantId, string firstName, string lastName, string phoneNumber)
+        public async Task<Result<User>> UpdateTenantAsync(Guid tenantId, string firstName, string lastName, string phoneNumber)
         {
-            var tenant = await _tenantRepository.GetByIdAsync(tenantId);
-            if (tenant == null)
+            var tenant = await _userRepository.GetByIdAsync(tenantId);
+            if (tenant == null || !tenant.IsTenant)
                 return UserErrors.CouldNotFindUserWithId;
 
-            return await _tenantRepository.UpdateTenantAsync(tenantId, firstName, lastName, phoneNumber);
+            return await _userRepository.UpdateUserAsync(tenantId, firstName, lastName, phoneNumber);
         }
     }
 }

@@ -5,59 +5,63 @@ namespace RentCRL.Domain.RentPayments
     // A new rent only applies from a given month: the months before keep the amounts agreed at the time
     public static class RentHistory
     {
-        public static RentAmounts GetAmounts(Contract contract, RentPeriod period)
+        public static Rent GetRent(Contract contract, RentPeriod period)
         {
-            // "yyyy-MM" sorts in chronological order
-            var previous = contract.PreviousRents
-                .OrderBy(p => p.UntilPeriod, StringComparer.Ordinal)
-                .FirstOrDefault(p => string.CompareOrdinal(period.ToString(), p.UntilPeriod) <= 0);
-
-            return previous != null
-                ? new RentAmounts(previous.Rent, previous.Charges, previous.FamilyAllowanceFundAmount)
-                : new RentAmounts(contract.Rent, contract.Charges, contract.FamilyAllowanceFundAmount);
+            return contract.Rents.LastOrDefault(r => r.EffectiveFrom <= period) ?? contract.Rents[0];
         }
 
-        // Month from which the amounts of the contract apply, null when they never changed
+        public static RentValidityStatus GetValidityStatus(Contract contract, Rent rent, RentPeriod current)
+        {
+            if (rent.EffectiveFrom > current)
+                return RentValidityStatus.Upcoming;
+
+            return GetRent(contract, current) == rent ? RentValidityStatus.Current : RentValidityStatus.Past;
+        }
+
+        // Month from which the last amounts of the contract apply, null when they never changed
         public static RentPeriod GetLastChange(Contract contract)
         {
-            var lastUntilPeriod = contract.PreviousRents.Max(p => p.UntilPeriod);
-            return RentPeriod.TryParse(lastUntilPeriod, out var period) ? period.Next() : null;
+            return contract.Rents.Count > 1 ? contract.Rents[^1].EffectiveFrom : null;
         }
 
-        // History to store when new amounts apply from the given month. Changes planned after this month are replaced.
-        public static List<PreviousRent> Revise(Contract contract, RentPeriod applyFrom)
+        // Rents to store when new amounts apply from the given month. Changes planned after this month are replaced.
+        public static List<Rent> Revise(Contract contract, RentPeriod applyFrom, Guid newRentId, decimal amount, decimal charges, decimal familyAllowanceFundAmount)
         {
-            var history = contract.PreviousRents
-                .Where(p => string.CompareOrdinal(p.UntilPeriod, applyFrom.ToString()) < 0)
-                .ToList();
+            var effectiveFrom = LimitToStart(contract, applyFrom);
+            var rents = contract.Rents.Where(r => r.EffectiveFrom < effectiveFrom).ToList();
+            var replaced = contract.Rents.FirstOrDefault(r => r.EffectiveFrom == effectiveFrom);
 
-            var start = RentPeriod.From(DateOnly.FromDateTime(contract.StartDate.Date));
-            if (applyFrom.FirstDay <= start.FirstDay)
-                return history;
+            // Back to the amounts of the month before: the change is cancelled
+            if (rents.Count > 0 && rents[^1].HasSameAmounts(amount, charges, familyAllowanceFundAmount))
+                return rents;
 
-            var lastUnchanged = applyFrom.Previous();
-            if (history.All(p => p.UntilPeriod != lastUnchanged.ToString()))
-            {
-                var amounts = GetAmounts(contract, lastUnchanged);
-                history.Add(new PreviousRent(lastUnchanged.ToString(), amounts.Rent, amounts.Charges, amounts.FamilyAllowanceFundAmount));
-            }
+            var reason = RentChangeReason.Correction;
+            if (replaced == null)
+                reason = rents[^1].Amount == amount && rents[^1].Charges == charges ? RentChangeReason.HousingAidChange : RentChangeReason.Revision;
 
-            return history;
+            rents.Add(new Rent(replaced?.Id ?? newRentId, effectiveFrom, amount, charges, familyAllowanceFundAmount, reason));
+            return rents;
         }
 
         // The amounts stay the same but apply from another month: the owner planned the change too early or too late
-        public static List<PreviousRent> MoveLastChange(Contract contract, RentPeriod applyFrom)
+        public static List<Rent> MoveLastChange(Contract contract, RentPeriod applyFrom)
         {
-            var lastChange = GetLastChange(contract);
-            if (lastChange == null)
-                return contract.PreviousRents;
+            var rents = contract.Rents.ToList();
+            if (rents.Count == 1)
+                return rents;
 
-            if (applyFrom.FirstDay <= lastChange.FirstDay)
-                return Revise(contract, applyFrom);
+            var last = rents[^1];
+            var effectiveFrom = LimitToStart(contract, applyFrom);
 
-            var history = contract.PreviousRents.OrderBy(p => p.UntilPeriod, StringComparer.Ordinal).ToList();
-            history[^1] = history[^1] with { UntilPeriod = applyFrom.Previous().ToString() };
-            return history;
+            rents = rents.SkipLast(1).Where(r => r.EffectiveFrom < effectiveFrom).ToList();
+            rents.Add(new Rent(last.Id, effectiveFrom, last.Amount, last.Charges, last.FamilyAllowanceFundAmount, last.Reason));
+            return rents;
+        }
+
+        private static RentPeriod LimitToStart(Contract contract, RentPeriod period)
+        {
+            var start = RentPeriod.From(contract.StartDate);
+            return period < start ? start : period;
         }
     }
 }

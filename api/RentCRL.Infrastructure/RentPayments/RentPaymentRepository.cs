@@ -39,7 +39,7 @@ namespace RentCRL.Infrastructure.RentPayments
             return await ReadAllAsync(feedIterator);
         }
 
-        public async Task<List<RentPayment>> GetByOwnerIdAndPeriodAsync(Guid ownerId, string period)
+        public async Task<List<RentPayment>> GetByOwnerIdAndPeriodAsync(Guid ownerId, RentPeriod period)
         {
             var feedIterator = GetContainer().GetItemLinqQueryable<RentPayment>(
                               requestOptions: new QueryRequestOptions
@@ -78,7 +78,7 @@ namespace RentCRL.Infrastructure.RentPayments
             return await ReadAllAsync(feedIterator);
         }
 
-        public async Task<RentPayment> GetByContractIdAndPeriodAsync(Guid contractId, string period)
+        public async Task<RentPayment> GetByContractIdAndPeriodAsync(Guid contractId, RentPeriod period)
         {
             var feedIterator = GetContainer().GetItemLinqQueryable<RentPayment>(
                               requestOptions: new QueryRequestOptions
@@ -94,26 +94,12 @@ namespace RentCRL.Infrastructure.RentPayments
 
         public async Task<RentPayment> MarkReceiptAsDeliveredAsync(Guid rentPaymentId, DateTimeOffset deliveredAt)
         {
-            var stringId = rentPaymentId.ToString();
-            var response = await GetContainer().PatchItemAsync<RentPayment>(
-                id: stringId,
-                partitionKey: new PartitionKey(stringId),
-                [PatchOperation.Set("/ReceiptDeliveredAt", deliveredAt)]
-            );
-
-            return response;
+            return await PatchAsync(rentPaymentId, [PatchOperation.Set("/receiptDeliveredAt", deliveredAt)]);
         }
 
         public async Task<RentPayment> MarkReceiptAsEmailedAsync(Guid rentPaymentId, DateTimeOffset emailedAt)
         {
-            var stringId = rentPaymentId.ToString();
-            var response = await GetContainer().PatchItemAsync<RentPayment>(
-                id: stringId,
-                partitionKey: new PartitionKey(stringId),
-                [PatchOperation.Set("/ReceiptEmailedAt", emailedAt)]
-            );
-
-            return response;
+            return await PatchAsync(rentPaymentId, [PatchOperation.Set("/receiptEmailedAt", emailedAt)]);
         }
 
         private static async Task<List<RentPayment>> ReadAllAsync(FeedIterator<RentPayment> feedIterator)

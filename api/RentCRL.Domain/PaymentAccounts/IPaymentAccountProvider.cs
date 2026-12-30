@@ -6,7 +6,7 @@ namespace RentCRL.Domain.PaymentAccounts
     // The account belongs to the owner: rents never go through RentCRL
     public interface IPaymentAccountProvider
     {
-        Task<Result<string>> CreateAccountAsync(Owner owner);
+        Task<Result<string>> CreateAccountAsync(User owner);
         Task<Result<string>> CreateOnboardingLinkAsync(string paymentAccountId, string returnUrl);
         Task<Result<PaymentAccountStatus>> GetStatusAsync(string paymentAccountId);
 

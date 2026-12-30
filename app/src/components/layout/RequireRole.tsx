@@ -1,16 +1,16 @@
 import { Navigate, Outlet } from "react-router-dom";
 import { useUserContext } from "../../contexts/UserContext";
-import User from "../../model/User";
+import { Role } from "../../model/User";
 
 interface RequireRoleProps {
-  role: NonNullable<User["entityType"]>;
+  role: Role;
 }
 
-// Keeps a tenant out of owner-only pages (the API would answer 401 anyway).
+// Keeps the tenant space out of owner-only pages (the API would answer 401 anyway).
 function RequireRole({ role }: RequireRoleProps) {
-  const { userContext } = useUserContext();
+  const { activeRole } = useUserContext();
 
-  if (userContext?.entityType !== role) {
+  if (activeRole !== role) {
     return <Navigate to="/dashboard" replace />;
   }
 

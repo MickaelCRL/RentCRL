@@ -54,7 +54,7 @@ namespace RentCRL.Infrastructure.Tests.Integration.RentPayments
         [Test]
         public async Task GetByOwnerIdAndPeriodAsync_ReturnsPaymentsOfTheMonth()
         {
-            var result = await _rentPaymentRepository.GetByOwnerIdAndPeriodAsync(_march.OwnerId, "2026-03");
+            var result = await _rentPaymentRepository.GetByOwnerIdAndPeriodAsync(_march.OwnerId, new RentPeriod(2026, 3));
 
             result.ShouldBeEquivalentTo(new List<RentPayment> { _march });
         }
@@ -78,7 +78,7 @@ namespace RentCRL.Infrastructure.Tests.Integration.RentPayments
         [Test]
         public async Task GetByContractIdAndPeriodAsync_PaymentExists_ReturnsPayment()
         {
-            var result = await _rentPaymentRepository.GetByContractIdAndPeriodAsync(_april.ContractId, "2026-04");
+            var result = await _rentPaymentRepository.GetByContractIdAndPeriodAsync(_april.ContractId, new RentPeriod(2026, 4));
 
             result.ShouldBeEquivalentTo(_april);
         }
@@ -86,7 +86,7 @@ namespace RentCRL.Infrastructure.Tests.Integration.RentPayments
         [Test]
         public async Task GetByContractIdAndPeriodAsync_PaymentNotExist_ReturnsNull()
         {
-            var result = await _rentPaymentRepository.GetByContractIdAndPeriodAsync(_april.ContractId, "2026-05");
+            var result = await _rentPaymentRepository.GetByContractIdAndPeriodAsync(_april.ContractId, new RentPeriod(2026, 5));
 
             result.ShouldBeNull();
         }
@@ -108,9 +108,9 @@ namespace RentCRL.Infrastructure.Tests.Integration.RentPayments
         private static RentPayment CreateRentPayment(Guid contractId, Guid ownerId, Guid tenantId, int month)
         {
             return new RentPayment(
-                contractId, ownerId, tenantId, Guid.NewGuid(), $"2026-{month:D2}",
-                new DateTimeOffset(2026, month, 1, 0, 0, 0, TimeSpan.Zero),
-                new DateTimeOffset(2026, month, DateTime.DaysInMonth(2026, month), 0, 0, 0, TimeSpan.Zero),
+                contractId, ownerId, tenantId, Guid.NewGuid(), Guid.NewGuid(), new RentPeriod(2026, month),
+                new DateOnly(2026, month, 1),
+                new DateOnly(2026, month, DateTime.DaysInMonth(2026, month)),
                 800m, 50m, 200m, new DateTimeOffset(2026, month, 3, 10, 0, 0, TimeSpan.Zero)
             );
         }

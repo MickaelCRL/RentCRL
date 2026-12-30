@@ -13,7 +13,7 @@ namespace RentCRL.Application.PaymentAccounts
         private const string FamilyAllowanceFundLabel = "CAF";
 
         private readonly IDateTimeProvider _dateTimeProvider;
-        private readonly IOwnerRepository _ownerRepository;
+        private readonly IUserRepository _userRepository;
         private readonly IContractRepository _contractRepository;
         private readonly IPropertyRepository _propertyRepository;
         private readonly IPaymentAccountProvider _paymentAccountProvider;
@@ -21,7 +21,7 @@ namespace RentCRL.Application.PaymentAccounts
 
         public PaymentAccountService(
             IDateTimeProvider dateTimeProvider,
-            IOwnerRepository ownerRepository,
+            IUserRepository userRepository,
             IContractRepository contractRepository,
             IPropertyRepository propertyRepository,
             IPaymentAccountProvider paymentAccountProvider,
@@ -29,7 +29,7 @@ namespace RentCRL.Application.PaymentAccounts
         )
         {
             _dateTimeProvider = dateTimeProvider;
-            _ownerRepository = ownerRepository;
+            _userRepository = userRepository;
             _contractRepository = contractRepository;
             _propertyRepository = propertyRepository;
             _paymentAccountProvider = paymentAccountProvider;
@@ -38,14 +38,14 @@ namespace RentCRL.Application.PaymentAccounts
 
         public async Task<Result<PaymentAccountOverview>> GetOverviewAsync(Guid ownerId)
         {
-            var owner = await _ownerRepository.GetByIdAsync(ownerId);
-            if (owner == null)
+            var owner = await _userRepository.GetByIdAsync(ownerId);
+            if (owner?.OwnerProfile == null)
                 return UserErrors.CouldNotFindUserWithId;
 
-            if (owner.PaymentAccountId == null)
+            if (owner.OwnerProfile.PaymentAccountId == null)
                 return new PaymentAccountOverview(PaymentAccountStatus.NotCreated, null, []);
 
-            var statusResult = await _paymentAccountProvider.GetStatusAsync(owner.PaymentAccountId);
+            var statusResult = await _paymentAccountProvider.GetStatusAsync(owner.OwnerProfile.PaymentAccountId);
             if (!statusResult.IsSuccess)
                 return statusResult.Error;
 
@@ -61,17 +61,17 @@ namespace RentCRL.Application.PaymentAccounts
             return result.IsSuccess ? Result.Success() : Result.Failure(result.Error);
         }
 
-        private async Task<Result<PaymentAccountOverview>> IssueMissingIbansAsync(Owner owner)
+        private async Task<Result<PaymentAccountOverview>> IssueMissingIbansAsync(User owner)
         {
-            var familyAllowanceFundIban = owner.FamilyAllowanceFundIban;
+            var familyAllowanceFundIban = owner.OwnerProfile.FamilyAllowanceFundIban;
             if (familyAllowanceFundIban == null)
             {
-                var ibanResult = await _paymentAccountProvider.CreateVirtualIbanAsync(owner.PaymentAccountId, owner.Id, FamilyAllowanceFundLabel);
+                var ibanResult = await _paymentAccountProvider.CreateVirtualIbanAsync(owner.OwnerProfile.PaymentAccountId, owner.Id, FamilyAllowanceFundLabel);
                 if (!ibanResult.IsSuccess)
                     return ibanResult.Error;
 
                 familyAllowanceFundIban = ibanResult.Value;
-                await _ownerRepository.AssignFamilyAllowanceFundIbanAsync(owner.Id, familyAllowanceFundIban);
+                await _userRepository.AssignFamilyAllowanceFundIbanAsync(owner.Id, familyAllowanceFundIban);
             }
 
             var today = FrenchCalendar.Today(_dateTimeProvider);
@@ -79,7 +79,7 @@ namespace RentCRL.Application.PaymentAccounts
             var properties = await _propertyRepository.GetPropertiesByOwnerIdAsync(owner.Id) ?? [];
             var contractIbans = new List<ContractIban>();
 
-            foreach (var contract in contracts.Where(c => !c.EndDate.HasValue || DateOnly.FromDateTime(c.EndDate.Value.Date) >= today))
+            foreach (var contract in contracts.Where(c => !c.EndDate.HasValue || c.EndDate >= today))
             {
                 var propertyName = properties.FirstOrDefault(p => p.Id == contract.PropertyId)?.Name ?? string.Empty;
                 var virtualIban = contract.VirtualIban;
@@ -87,7 +87,7 @@ namespace RentCRL.Application.PaymentAccounts
                 if (virtualIban == null)
                 {
                     var ibanResult = await _paymentAccountProvider.CreateVirtualIbanAsync(
-                        owner.PaymentAccountId, contract.Id, $"{propertyName} – {contract.TenantEmail}");
+                        owner.OwnerProfile.PaymentAccountId, contract.Id, $"{propertyName} – {contract.TenantEmail}");
                     if (!ibanResult.IsSuccess)
                         return ibanResult.Error;
 
@@ -107,11 +107,11 @@ namespace RentCRL.Application.PaymentAccounts
 
         public async Task<Result<string>> StartOnboardingAsync(Guid ownerId)
         {
-            var owner = await _ownerRepository.GetByIdAsync(ownerId);
-            if (owner == null)
+            var owner = await _userRepository.GetByIdAsync(ownerId);
+            if (owner?.OwnerProfile == null)
                 return UserErrors.CouldNotFindUserWithId;
 
-            var paymentAccountId = owner.PaymentAccountId;
+            var paymentAccountId = owner.OwnerProfile.PaymentAccountId;
             if (paymentAccountId == null)
             {
                 var accountResult = await _paymentAccountProvider.CreateAccountAsync(owner);
@@ -119,7 +119,7 @@ namespace RentCRL.Application.PaymentAccounts
                     return accountResult.Error;
 
                 paymentAccountId = accountResult.Value;
-                await _ownerRepository.AssignPaymentAccountAsync(ownerId, paymentAccountId);
+                await _userRepository.AssignPaymentAccountAsync(ownerId, paymentAccountId);
             }
 
             var returnUrl = $"{_paymentAccountSettings.AppBaseUrl.TrimEnd('/')}/payment-account";

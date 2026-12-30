@@ -39,7 +39,7 @@ function ProfileForm({ user, owner }: ProfileFormProps) {
   const { mutate } = useSWRConfig();
   const navigate = useNavigate();
 
-  const isOwner = user.entityType === "Owner";
+  const isOwner = !!user.roles?.includes("Owner");
   const [firstName, setFirstName] = useState(user.firstName ?? "");
   const [lastName, setLastName] = useState(user.lastName ?? "");
   const [phoneNumber, setPhoneNumber] = useState(user.phoneNumber ?? "");
@@ -78,7 +78,6 @@ function ProfileForm({ user, owner }: ProfileFormProps) {
 
       setUserContext(updatedUser);
       await Promise.all([
-        mutate(["users", user.email]),
         mutate(["owner", user.id]),
         mutate(["payment-account", user.id]),
       ]);
